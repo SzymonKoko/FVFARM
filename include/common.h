@@ -25,6 +25,7 @@ void set_cond(unsigned bit, int on);   /* tylko pomiędzy lock_state()/unlock_st
 
 /* bufor producent-konsument (ring.c) */
 int  ring_put(ring_t *r, const sensor_frame_t *f);
+int  ring_put_timed(ring_t *r, const sensor_frame_t *f, int ms);
 int  ring_get(ring_t *r, sensor_frame_t *f);
 
 /* P1 budzi sterowniki, sterowniki czekają na nowe dane */

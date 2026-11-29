@@ -9,6 +9,7 @@
  * Użycie: ./bin/pvsim [-u host] [-k plik_klucza]
  */
 #include <arpa/inet.h>
+#include <errno.h>
 #include <netdb.h>
 #include <poll.h>
 #include <stddef.h>
@@ -21,6 +22,14 @@
 #include "common.h"
 
 static float val[S_COUNT];     /* aktualne wartości "otoczenia" */
+
+/* czy system sterowania jeszcze działa? (tryb pamięci dzielonej)
+ * mode czytamy bez semafora - pvsim nie ma SEM_STATE, a to pojedynczy int */
+static int farm_alive(void)
+{
+    if (shm->mode == MODE_SHUTDOWN) return 0;                 /* zamykanie w toku   */
+    return kill(shm->supervisor_pid, 0) == 0 || errno == EPERM; /* nadzorca istnieje? */
+}
 
 static void day(void)
 {
@@ -133,9 +142,17 @@ int main(int argc, char **argv)
                 HMAC(EVP_sha256(), key, sizeof key, (unsigned char *)&pkt,
                      offsetof(udp_packet_t, mac), pkt.mac, &len);
                 sendto(sock, &pkt, sizeof pkt, 0, (struct sockaddr *)&dst, sizeof dst);
-            } else {
-                ring_put(&shm->ring, &f);          /* PRODUCENT */
+            } else if (ring_put_timed(&shm->ring, &f, 1000) == -1) {   /* PRODUCENT */
+                /* bufor pełny od 1 s: konsument P1 nie odbiera - nie zawieszaj się */
+                if (!farm_alive()) break;
+                printf("[pvsim] bufor pełny - P1 nie odbiera, pomijam cykl\n");
+                fflush(stdout);
+                break;
             }
+        }
+        if (!host && !farm_alive()) {                 /* pvfarm zamknięty */
+            printf("[pvsim] pvfarm zakończył pracę - koniec symulatora\n");
+            break;
         }
     }
     return 0;
