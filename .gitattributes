@@ -1,0 +1,5 @@
+# Wszystkie pliki tekstowe z końcami linii LF (także przy checkoucie na Windowsie),
+# żeby skrypty i Makefile działały w WSL / Linuksie.
+* text=auto eol=lf
+
+*.pdf binary
