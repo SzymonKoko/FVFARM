@@ -97,7 +97,7 @@ while (!stop_flag) {
 }
 ```
 
-### Restart na polecenie operatora – [src/p8_admin.c:125](../src/p8_admin.c#L125)
+### Restart na polecenie operatora – [src/p8_admin.c:138](../src/p8_admin.c#L138)
 
 `restart thermal` → P8 wysyła `kill(pid, SIGTERM)` → P5 kończy pętlę, wyłącza wentylator, wychodzi →
 nadzorca w `waitpid` widzi koniec → `start_process()` → nowy PID, `RESTARTY = 1`.

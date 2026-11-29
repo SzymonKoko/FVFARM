@@ -36,7 +36,7 @@ Plik wygląda tak (sól jest losowa przy każdym wywołaniu):
 admin:$6$Zt2iN0k1ydvBEQJm$9n1Hq...dlugi_hash...
 ```
 
-Sprawdzanie w P8 – [src/p8_admin.c:43](../src/p8_admin.c#L43):
+Sprawdzanie w P8 – [src/p8_admin.c:44](../src/p8_admin.c#L44):
 
 ```c
 static int check_password(const char *user, const char *pass)
@@ -54,7 +54,7 @@ static int check_password(const char *user, const char *pass)
 podanego hasła tą samą metodą. Jeśli wynik jest identyczny, hasło jest poprawne. Hasło nigdzie nie
 jest zapisane.
 
-Dodatkowo – [src/p8_admin.c:133](../src/p8_admin.c#L133):
+Dodatkowo – [src/p8_admin.c:146](../src/p8_admin.c#L146):
 - bez zalogowania P8 odrzuca polecenia („najpierw: login”),
 - błędne hasło → zdarzenie WARN w dzienniku i `sleep(1)` (utrudnia zgadywanie),
 - komunikat „błędny login **lub** hasło” nie zdradza, czy użytkownik istnieje,
@@ -62,14 +62,14 @@ Dodatkowo – [src/p8_admin.c:133](../src/p8_admin.c#L133):
 
 ## 2. Podpis pakietów UDP – HMAC-SHA256 z OpenSSL
 
-Nadawca (`pvsim`) – [tools/pvsim.c:133](../tools/pvsim.c#L133):
+Nadawca (`pvsim`) – [tools/pvsim.c:155](../tools/pvsim.c#L155):
 
 ```c
 HMAC(EVP_sha256(), key, sizeof key, (unsigned char *)&pkt,
      offsetof(udp_packet_t, mac), pkt.mac, &len);
 ```
 
-Odbiorca (P9) – [src/p9_netgw.c:47](../src/p9_netgw.c#L47):
+Odbiorca (P9) – [src/p9_netgw.c:57](../src/p9_netgw.c#L57):
 
 ```c
 /* weryfikacja podpisu HMAC-SHA256 (OpenSSL) */
@@ -94,11 +94,32 @@ openssl rand -out fake.key 32
 # log pvfarm: [netgw] ODRZUCONO pakiet z 127.0.0.1 - błędny podpis HMAC
 ```
 
+## 3. Ochrona przed powtórzeniem (replay)
+
+Sam podpis nie wystarcza: napastnik może **nagrać** prawdziwy pakiet (np. `vdca=950 V`) i wysłać go
+ponownie później – podpis dalej jest poprawny, więc bez dodatkowej ochrony wywołałby awarię falownika.
+
+Dlatego każdy pakiet ma **znacznik czasu `ts_us`** (mikrosekundy, ściśle rosnący), objęty podpisem
+HMAC. Bramka P9 – [src/p9_netgw.c](../src/p9_netgw.c) – po sprawdzeniu podpisu odrzuca pakiet, gdy:
+
+```c
+if (ts <= last_ts || age > UDP_MAX_AGE_US || age < -UDP_MAX_AGE_US) {
+    /* ODRZUCONO - powtórzony lub nieaktualny */
+}
+last_ts = ts;
+```
+
+- `ts <= last_ts` – kopia pakietu, który już był (albo starszy od przyjętego),
+- `|teraz − ts| > 2 s` – pakiet stary; działa też po restarcie P9, gdy `last_ts` zaczyna od 0,
+- zmiana `ts_us` na świeży bez znajomości klucza psuje podpis → „błędny podpis HMAC”.
+
+Warunek: zegary nadawcy i bramki zgodne z dokładnością do 2 s (ten sam komputer albo NTP).
+
 ## Ograniczenia (uczciwie na obronie)
 
 - UDP jest **podpisany, ale nie szyfrowany** – podsłuch widzi wartości. Pełne rozwiązanie: **DTLS**
   (TLS dla UDP, też jest w OpenSSL), ale wymaga certyfikatów i jest bardziej złożone.
-- Brak ochrony przed **powtórzeniem** pakietu (replay) – można by dodać numer kolejny.
+- Jeden nadawca na bramkę: dwa `pvsim` naraz miałyby przeplatane znaczniki i część pakietów byłaby odrzucana (rozwiązanie: `last_ts` osobno dla każdego nadawcy).
 - Hasło idzie lokalną kolejką bez szyfrowania; chroni ją prawo dostępu 0600.
 
 ## Pytania

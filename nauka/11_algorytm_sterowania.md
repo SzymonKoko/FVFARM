@@ -70,7 +70,7 @@ przerwanie warunku zeruje odliczanie – chmura nie przełączy farmy w tryb noc
 | wentylacja, 70 / 80 °C, tmod > 85 | [src/p5_thermal.c:24](../src/p5_thermal.c#L24) |
 | licznik energii | [src/p6_energy.c:24](../src/p6_energy.c#L24) |
 | poziom alarmu | [src/p7_alarm.c:37](../src/p7_alarm.c#L37) |
-| limit, serwis, ack, shutdown | [src/p8_admin.c:162](../src/p8_admin.c#L162) |
+| limit, serwis, ack, shutdown | [src/p8_admin.c:176](../src/p8_admin.c#L176) |
 
 ## Licznik energii – [src/p6_energy.c:24](../src/p6_energy.c#L24)
 

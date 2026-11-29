@@ -103,7 +103,7 @@ Alarm = najwyższy poziom spośród aktywnych przyczyn (maska bitów `cond`). Op
 ## 6. Konfiguracja sieciowa (opcja)
 
 `pvfarm -u` uruchamia P9, który słucha na UDP `0.0.0.0:5555`. `pvsim -u <IP>` wysyła co 0,5 s
-10 datagramów (po jednym na czujnik): `sensor`, `value` (htonl), `mac[32]`.
+10 datagramów (po jednym na czujnik): `sensor`, `ts_us` (znacznik czasu, htobe64), `value` (htonl), `mac[32]`.
 UDP – bo pomiary są cykliczne: zgubiony pakiet zastąpi kolejny, a brak retransmisji daje małe opóźnienie.
 
 ## 7. Zabezpieczenia (opcja)
@@ -113,5 +113,7 @@ UDP – bo pomiary są cykliczne: zgubiony pakiet zastąpi kolejny, a brak retra
   Błędne hasło → zdarzenie WARN i 1 s opóźnienia. Polecenia tylko po zalogowaniu.
 - Pakiety UDP podpisane HMAC-SHA256 (OpenSSL `HMAC()`), klucz 256-bit z `openssl rand`,
   porównanie `CRYPTO_memcmp`. Pakiety podrobione/zmienione są odrzucane.
+- Ochrona przed powtórzeniem (replay): podpisany znacznik czasu `ts_us`; P9 odrzuca pakiety
+  nie nowsze od ostatnio przyjętego oraz starsze/nowsze niż 2 s od swojego zegara.
 - Obiekty IPC i pliki z prawami 0600.
-- Ograniczenia: UDP nie jest szyfrowany (pełne rozwiązanie: DTLS); brak ochrony przed powtórzeniem pakietu.
+- Ograniczenia: UDP nie jest szyfrowany (pełne rozwiązanie: DTLS); wymagane zsynchronizowane zegary (±2 s).

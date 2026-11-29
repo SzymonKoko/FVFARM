@@ -29,19 +29,21 @@ zapisują liczby różnie).
 `pvfarm -u` uruchamia P9, który odbiera datagramy i wkłada je do **tego samego bufora** co `pvsim`.
 Dla P1 nic się nie zmienia – transport jest oddzielony od sterowania.
 
-Pakiet – [include/pv.h:165](../include/pv.h#L165):
+Pakiet – [include/pv.h:167](../include/pv.h#L167):
 
 ```c
 typedef struct __attribute__((packed)) {
     uint8_t  sensor;
+    uint64_t ts_us;          /* znacznik czasu nadawcy [us od 1970], ściśle rosnący, htobe64 */
     uint32_t value;          /* float jako 32 bity, htonl */
-    uint8_t  mac[32];        /* HMAC-SHA256 (OpenSSL) z pól powyżej */
+    uint8_t  mac[32];        /* HMAC-SHA256 (OpenSSL) z pól powyżej - także z ts_us */
 } udp_packet_t;
 ```
 
-`packed` – bez pustych bajtów między polami, układ identyczny u nadawcy i odbiorcy.
+`packed` – bez pustych bajtów między polami, układ identyczny u nadawcy i odbiorcy (45 bajtów).
+`ts_us` chroni przed powtórzeniem pakietu – opis w [10_kryptografia.md](10_kryptografia.md).
 
-Odbiorca – [src/p9_netgw.c:28](../src/p9_netgw.c#L28):
+Odbiorca – [src/p9_netgw.c:37](../src/p9_netgw.c#L37):
 
 ```c
 int sock = socket(AF_INET, SOCK_DGRAM, 0);
@@ -55,10 +57,11 @@ if (recvfrom(sock, &pkt, sizeof pkt, 0, (struct sockaddr *)&from, &len) != sizeo
     continue;                              /* przerwane sygnałem / zły rozmiar */
 ```
 
-Nadawca – [tools/pvsim.c:126](../tools/pvsim.c#L126):
+Nadawca – [tools/pvsim.c:151](../tools/pvsim.c#L151):
 
 ```c
 pkt.sensor = (uint8_t)s;
+pkt.ts_us  = htobe64(next_ts_us());   /* ochrona przed powtórzeniem */
 pkt.value  = htonl(bits);
 HMAC(EVP_sha256(), key, sizeof key, (unsigned char *)&pkt,
      offsetof(udp_packet_t, mac), pkt.mac, &len);
@@ -77,5 +80,6 @@ w zaporze otworzyć UDP 5555. Podgląd ruchu: `sudo tcpdump -i lo udp port 5555 
 
 - *Dlaczego UDP?* – cykliczne pomiary, ważna świeżość, małe opóźnienie.
 - *Co, gdy pakiet zginie?* – następny przyjdzie za 0,5 s.
+- *Co, gdy pakiety przyjdą w złej kolejności?* – starszy od już przyjętego zostanie odrzucony (`ts_us <= last_ts`); dla cyklicznych pomiarów to bez znaczenia – liczy się najświeższy.
 - *Co robi `bind`?* – przypisuje gniazdu port, na którym odbiera.
 - *Po co `htonl`?* – jednolita kolejność bajtów w sieci.

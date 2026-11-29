@@ -80,8 +80,8 @@ int ring_get(ring_t *r, sensor_frame_t *f)
 }
 ```
 
-Producent – [tools/pvsim.c:137](../tools/pvsim.c#L137): `ring_put(&shm->ring, &f);`
-Drugi producent – [src/p9_netgw.c:62](../src/p9_netgw.c#L62).
+Producent – [tools/pvsim.c:158](../tools/pvsim.c#L158): `ring_put_timed(&shm->ring, &f, 1000)` (z limitem czasu – patrz niżej)
+Drugi producent – [src/p9_netgw.c:86](../src/p9_netgw.c#L86).
 Konsument – [src/p1_sensors.c:15](../src/p1_sensors.c#L15): `if (ring_get(&shm->ring, &f) == -1) continue;`
 
 **Dlaczego mutex jest potrzebny?** Producentów może być dwóch naraz (`pvsim` i P9). Bez mutexa obaj
@@ -89,6 +89,14 @@ mogliby odczytać ten sam `in` i zapisać komunikat w to samo miejsce.
 
 **Dlaczego ta kolejność (`empty`, potem `mutex`)?** Odwrotnie przy pełnym buforze producent zająłby
 mutex i zasnął na `empty`; konsument czekałby na mutex, żeby zwolnić miejsce – **zakleszczenie**.
+
+**Producent z limitem czasu (`ring_put_timed`).** `pvsim` jest programem zewnętrznym – gdy P1
+nie żyje albo cały `pvfarm` został zamknięty, bufor zostaje pełny na zawsze i zwykły
+`sem_wait(empty)` zawiesiłby symulator. Dlatego `pvsim` używa
+[src/ring.c](../src/ring.c) `ring_put_timed()` – `sem_timedwait(empty)` czeka najwyżej 1 s. Po
+przekroczeniu czasu `pvsim` sprawdza, czy system działa (`shm->mode != MODE_SHUTDOWN` i
+`kill(supervisor_pid, 0)`): jeśli nie – kończy pracę, jeśli tak – pomija cykl i dalej przyjmuje
+polecenia z klawiatury. P9 (część systemu) zostaje przy zwykłym `ring_put()` – przerywa go SIGTERM.
 
 ## Drugi producent–konsument: kolejka zdarzeń
 
@@ -98,7 +106,7 @@ jądro – patrz [06_kolejki_komunikatow.md](06_kolejki_komunikatow.md).
 ## Pokaz
 
 ```bash
-kill -STOP <pid P1>     # konsument zatrzymany -> bufor się zapełni, pvsim zaśnie na sem_wait(empty)
+kill -STOP <pid P1>     # konsument zatrzymany -> bufor się zapełni; pvsim co 1 s: "bufor pełny - P1 nie odbiera"
 kill -CONT <pid P1>     # konsument rusza, producent też
 ```
 
@@ -106,4 +114,5 @@ kill -CONT <pid P1>     # konsument rusza, producent też
 
 - *Po co trzy semafory?* – `empty` i `full` liczą miejsca/elementy (czekanie bez marnowania CPU), `mutex` chroni indeksy.
 - *Co, gdy producent jest szybszy?* – zapełni 16 miejsc i zaśnie, nic nie zostanie nadpisane.
+- *Co, gdy konsument w ogóle nie odbiera?* – `pvsim` czeka maks. 1 s (`sem_timedwait`), potem pomija cykl albo kończy pracę, gdy `pvfarm` nie działa.
 - *Co, gdy bufor jest pusty?* – konsument śpi w `sem_wait(full)`.

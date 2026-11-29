@@ -21,7 +21,8 @@ Materiały do nauki: **[nauka/](nauka/README.md)**. Dokumentacja projektu: **[DO
 ## Wymagania (Linux / WSL)
 
 ```bash
-sudo apt install gcc make libssl-dev libcrypt-dev
+sudo apt install gcc make libssl-dev libcrypt-dev                 # Ubuntu / Debian / WSL
+sudo dnf install gcc make openssl-devel libxcrypt-devel           # Fedora
 ```
 
 ## Kompilacja i konfiguracja
