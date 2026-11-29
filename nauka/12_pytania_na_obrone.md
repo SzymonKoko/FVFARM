@@ -45,7 +45,8 @@ pamięć dzielona trzyma aktualny stan (synchronizacja semaforem).
 `openssl passwd -6`, sprawdzane funkcją `crypt()`.
 
 **Jak chronicie sieć?** Każdy pakiet UDP ma podpis HMAC-SHA256 (OpenSSL) z tajnym kluczem z
-`openssl rand`. Pakiety bez poprawnego podpisu są odrzucane. Brak szyfrowania – pełne rozwiązanie: DTLS.
+`openssl rand`. Pakiety bez poprawnego podpisu są odrzucane. Podpisany znacznik czasu chroni przed
+powtórzeniem nagranego pakietu (replay). Brak szyfrowania – pełne rozwiązanie: DTLS.
 
 **Dlaczego biblioteki, a nie własna kryptografia?** Własne implementacje łatwo zepsuć; OpenSSL i
 libcrypt są sprawdzone i powszechnie używane.

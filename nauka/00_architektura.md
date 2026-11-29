@@ -63,7 +63,7 @@ while (!stop_flag) {                  // stop_flag ustawia sygnał SIGTERM
 
 ## Przepływ jednego komunikatu (wiatr 25 m/s)
 
-1. `pvsim` → `ring_put()` wstawia `{S_WIND, 25}` do bufora ([tools/pvsim.c:137](../tools/pvsim.c#L137)).
+1. `pvsim` → `ring_put_timed()` wstawia `{S_WIND, 25}` do bufora ([tools/pvsim.c:158](../tools/pvsim.c#L158)).
 2. P1 → `ring_get()`, zakres OK → pod semaforem `meas[S_WIND] = 25` → `notify_controllers()` ([src/p1_sensors.c:27](../src/p1_sensors.c#L27)).
 3. P4 budzi się, widzi `wind > 18` → `trk = STOW`, bit `C_WIND`, zdarzenie WARN ([src/p4_tracker.c:38](../src/p4_tracker.c#L38)).
 4. P7 odbiera zdarzenie z kolejki, wypisuje je; z maski `cond` wylicza alarm WARN ([src/p7_alarm.c:38](../src/p7_alarm.c#L38)).

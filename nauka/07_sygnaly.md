@@ -56,8 +56,8 @@ lock_state(); shm->gcb = 0; unlock_state();     /* stan bezpieczny */
 
 | Kto → do kogo | Po co | Kod |
 |---|---|---|
-| P8 → nadzorca | `shutdown` | [src/p8_admin.c:179](../src/p8_admin.c#L179) |
-| P8 → proces | `restart <proces>` | [src/p8_admin.c:125](../src/p8_admin.c#L125) |
+| P8 → nadzorca | `shutdown` | [src/p8_admin.c:197](../src/p8_admin.c#L197) |
+| P8 → proces | `restart <proces>` | [src/p8_admin.c:138](../src/p8_admin.c#L138) |
 | nadzorca → dzieci | zamykanie systemu | [src/supervisor.c:126](../src/supervisor.c#L126) |
 
 ## Ścieżka `shutdown`

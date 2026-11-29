@@ -75,7 +75,7 @@ struct mq_attr attr = { .mq_maxmsg = 2, .mq_msgsize = sizeof(pv_reply_t) };
 mqd_t repq = mq_open(reply_name, O_CREAT | O_RDONLY, 0600, &attr);
 ```
 
-Dzięki temu kilku operatorów może pracować naraz. P8 odbiera polecenia – [src/p8_admin.c:193](../src/p8_admin.c#L193):
+Dzięki temu kilku operatorów może pracować naraz. P8 odbiera polecenia – [src/p8_admin.c:211](../src/p8_admin.c#L211):
 
 ```c
 if (mq_receive(q, (char *)&c, sizeof c, NULL) == -1)
