@@ -1,0 +1,11 @@
+# build
+bin/
+*.o
+
+# pliki robocze systemu (hasła, klucz, energia, dziennik) - NIE commitować
+pvfarm.cred
+pvfarm.cred.tmp
+pvfarm.key
+pvfarm_energy.dat
+pvfarm_energy.dat.tmp
+pvfarm_alarms.log

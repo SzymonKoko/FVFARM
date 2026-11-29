@@ -1,0 +1,52 @@
+Tytu³:
+engine cooling
+
+Sk³ad grupy:
+Maciej Burak
+
+Opis problemu:
+Sytem ch³odzenia silnika spalinowego w samochodzie: silnik posiada pierwotny obieg p³ynu ch³odz¹cego (wewn¹trz bloku silnika) oraz tzw. du¿y obieg w który w³aczona jest ch³odnica. Duzy obieg za³¹cza siê po przekroczeniu pewnej krytycznej temperatury p³ynu ch³odz¹cego. Po przekroczeniu pewnej krytycznej temperatury ch³odnicy w³¹cza siê wentylator ch³odnicy. Temperatura poni¿ej 60C jest sygnalizowana niebiesk¹ kontrolk¹ p³ynu ch³odz¹cego. Temperatura powy¿ej 130C jest sygnalizowana czerwon¹ kontrolk¹ p³ynu ch³odz¹cego.
+
+Aktorzy:
+system sterowania
+ebt - czujnik temperatury p³ynu ch³odz¹cego (blok silnika), wartoœci:[-40C..150C]
+rt - czujnik temperatury p³ynu ch³odz¹cego (ch³odnica), wartoœci:[-40C..150C]
+ct - czujnik temperatury powietrza w kabinie,
+wartoœci:[-40C..+50C]
+rct - regulator temperatury powietrza w kabinie (ustawiany przez pasa¿era)
+wartoœci:[+15C..+30C,max]
+operator, polecenia: shutdown (zatrzymanie systemu steruj¹cego)
+
+Obiekty:
+ccv - zawór "du¿ego obiegu" - stany: {1 (otwarty), 0 (zamkniêty)}
+rf - wentylator ch³odnicy - stany: {1 (w³aczony), 0 (wy³¹czony)}
+chv - zawór ogrzewania kabiny - stany: {1 (w³¹czony}, 0 (wy³¹czony)}
+ebtctr - lampka temperatury silnika - stany: {blue, none, red}
+
+Algorytm:
+1. lampka temperatury silnika (ebtctr): 
+	ebt < 60C - blue
+	ebt > 140C - red
+	w pozosta³ych przypadkach - none (nie œwieci)
+2. zawór "du¿ego obiegu" (ccv):
+	ebt > 90C : 0->1 (otwarcie)
+	ebt < 85C : 1->0 (zamkniêcie)
+3. wentylator (rf):
+	rt > 105 : 0->1 (w³¹czenie)
+	rt < 85  : 1->0 (wy³¹czenie)
+4. ogrzewanie kabiny:
+	ebt < 60C : 0 (wy³¹czone)
+	ebt >= 60C && ct =< rct : 1 (w³¹czone)
+	ebt >= 60C && ct > rct : 0 (wy³aczone)
+	ebt >= 60C && rct = max : 1 (w³¹czone)
+
+Wspólbie¿noœæ:
+system sterowania oraz czujniki ebt, rt i ct+rct s¹ zaimplementowanie jako 4 niezale¿ne procesy, które wymieniaj¹ informacje za pomoca shared memory (zapis/odczyt, dostep dzielony)
+problemy moga wyst¹piæ w wyniku jednoczesnego dostêpu (czytanie/pisanie) do danych dzielonych (temperatury ebt,rt,)
+
+sekcja krytyczna obejmuje dostêp do pamiêci dzielonej (czytanie lub pisanie), dostep do niej powinien byæ zabezpieczony semaforem (binarnym) w ka¿dym z aktorów
+
+proces g³ówny (system steruj¹cy) inicjalizuje pamiêæ dzielon¹ oraz przed zakoñczeniem zamyka/usuwa obiekty systemowe (shared memory, semafory)
+
+
+

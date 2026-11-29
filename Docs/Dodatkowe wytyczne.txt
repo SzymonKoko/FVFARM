@@ -1,0 +1,13 @@
+problem data race, sekcja krytyczna
+projekt ma wykorzystywac pamiec dizelona (minimum)
+datarace pokazac kiedy, zapobiec,
+alogrytm producent konsumer (lepsza ocena bo lepsza wymiana danych el)
+zarzadzanie procesami ? - stany, tabele procesow, fork etc,
+system ma nie byc symulacja, ale mozna symulowac przzypadki (zewnetrzna do systemu)
+opcjonalne - czujniki z komunikacja przez siec a nie share memory (protokol real time)
+plusik - funkcje administratora (typu sygnal zamknij system etc)(modul zarzadzania)
+plusik - kryptografia (5 dla udp tls dobra komunikacja bezpieczna(po sieci) giga lubi kryptografie mega benc (logowanie jako admin - uwierzytelnianie sie, przechowwanie credentials haslo ble ble hashowanie z saltem)
+ogl podoba mu sie przemyslany prosty systemik
+
+ 
+ 

@@ -1,0 +1,14 @@
+Maciej Burak - ch³odnica
+
+Opis problemu:
+Sytem ch³odzenia silnika spalinowego w samochodzie: silnik posiada pierwotny obieg p³ynu ch³odz¹cego (wewn¹trz bloku silnika) oraz tzw. du¿y obieg w który w³aczona jest ch³odnica. Duzy obieg za³¹cza siê po przekroczeniu pewnej krytycznej temperatury p³ynu ch³odz¹cego. Po przekroczeniu pewnej krytycznej temperatury ch³odnicy w³¹cza siê wentylator ch³odnicy. Temperatura poni¿ej 60C jest sygnalizowana niebiesk¹ kontrolk¹ p³ynu ch³odz¹cego. Temperatura powy¿ej 130C jest sygnalizowana czerwon¹ kontrolk¹ p³ynu ch³odz¹cego.
+
+Aktorzy:
+czujnik temperatury p³ynu ch³odz¹cego (blok silnika), wartoœci:[-40C..150C]
+czujnik temperatury p³ynu ch³odz¹cego (ch³odnica), wartoœci[-40C..150C]
+operator polecenia: shutdown (zatrzymanie systemu steruj¹cego)
+
+Obiekty:
+zawór "du¿ego obiegu" - stany: {otwarty, zamkniêty}
+wentylator ch³odnicy - stany: {w³aczony, wy³¹czony}
+lamka temperatury silnika - stany: {niebieska, brak, czerwona}

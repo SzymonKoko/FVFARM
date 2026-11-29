@@ -1,0 +1,61 @@
+Temat: Farma fotowoltaiczna (PV farm control)
+OPIS PROBLEMU
+System sterowania małą farmą fotowoltaiczną podłączoną do sieci energetycznej. Farma składa się z dwóch pól paneli (stringi A i B) na trackerach (obrotowych konstrukcjach śledzących słońce), dwóch falowników w kontenerze z wentylacją oraz stycznika przyłączeniowego do sieci. Przy wystarczającym nasłonecznieniu falowniki rozpoczynają produkcję, a trackery śledzą słońce; w nocy produkcja jest wyłączana, a trackery przechodzą w pozycję nocną. Po przekroczeniu krytycznej prędkości wiatru trackery ustawiają się w pozycji bezpiecznej. Przy napięciu lub częstotliwości sieci poza dopuszczalnym zakresem stycznik odłącza farmę od sieci. Po przekroczeniu krytycznej temperatury w kontenerze włącza się wentylacja, a przy dalszym wzroście falowniki ograniczają moc lub się wyłączają. System zlicza wyprodukowaną energię i sygnalizuje alarmy (ostrzeżenie / stan krytyczny). Administrator może ograniczać moc, włączać tryb serwisowy i zatrzymać system.
+AKTORZY (KOMUNIKATY)
+czujnik nasłonecznienia (pyranometr), wartości:[0..1400 W/m2]
+czujnik temperatury paneli, wartości:[-30C..90C]
+anemometr (prędkość wiatru), wartości:[0..40 m/s]
+czujnik napięcia sieci, wartości:[0..300 V] (nominalnie 230 V)
+czujnik częstotliwości sieci, wartości:[45.0..55.0 Hz] (nominalnie 50 Hz)
+czujniki napięcia DC stringu A i B, wartości:[0..1000 V]
+czujniki prądu DC stringu A i B, wartości:[0..15 A]
+czujnik temperatury w kontenerze falowników, wartości:[-30C..90C]
+operator polecenia: login, status, ps, limit <0..100 %> (ograniczenie mocy), maintenance on|off (tryb serwisowy), ack (potwierdzenie alarmu), restart <proces>, shutdown (zatrzymanie systemu sterującego)
+OBIEKTY (STANY)
+stycznik przyłączenia do sieci - stany: {otwarty, zamknięty}
+falownik A, falownik B - stany: {wyłączony, gotowy, produkcja, ograniczona moc, awaria}
+trackery - stany: {śledzenie, pozycja bezpieczna, pozycja nocna}
+wentylacja kontenera - stany: {włączona, wyłączona}
+sygnalizator alarmu - stany: {brak, ostrzeżenie, krytyczny}
+tryb systemu - stany: {praca, serwis, zatrzymany}
+licznik energii wyprodukowanej [Wh] - wartość tylko rośniePROCESY
+P1 sensors - odbiera komunikaty od czujników, sprawdza zakresy
+i udostępnia aktualne pomiary pozostałym procesom
+P2 grid - kontrola sieci, steruje gcb
+P3 inverter - sterowanie falownikami invA, invB (produkcja, limit mocy)
+P4 tracker - sterowanie trackerami trk (śledzenie, noc, STOW)
+P5 thermal - sterowanie wentylacją fan
+P6 energy - zliczanie energii energy
+P7 alarm - zbieranie zdarzeń i ustawianie alarm
+P8 admin - obsługa poleceń operatora i zmiana mode
+ALGORYTM (KOMUNIKATY -> ZMIANY STANU)
+Dzień / noc:
+g > 50 przez 60 s i mode=RUN -> trk=TRACKING, invA/invB=STANDBY->MPPT
+g < 20 przez 300 s -> invA/invB=STANDBY, trk=NIGHT
+Wiatr:
+wind > 18 -> trk=STOW, alarm=WARN
+wind < 12 przez 600 s -> trk=TRACKING (w dzień) lub NIGHT (w nocy)
+Sieć:
+vgrid poza [207..253] lub fgrid poza [49.5..50.5]
+-> gcb=0, invA/invB=STANDBY, alarm=WARN
+vgrid poza [184..264] lub fgrid poza [47.5..51.5] -> dodatkowo alarm=CRIT
+parametry w normie przez 60 s -> gcb=1, falowniki wracają do MPPT
+Falowniki:
+vdcX > 900 lub idcX > 14 -> invX=FAULT, alarm=CRIT
+vdcX < 150 w dzień -> invX=STANDBY
+admin limit N (N < 100) -> invA/invB=LIMITED (moc ograniczona do N %)
+admin limit 100 -> invA/invB=MPPT
+admin ack (po ustąpieniu przyczyny) -> invX=FAULT->STANDBY, alarm=NONE
+Temperatura:
+tinv > 40 -> fan=1; tinv < 35 -> fan=0
+tinv > 70 -> invA/invB=LIMITED (50 %), alarm=WARN
+tinv > 80 -> invA/invB=OFF, alarm=CRIT
+tmod > 85 -> alarm=WARN
+Energia:
+co 1 s: energy += (vdcAidcA + vdcBidcB) * sprawność * 1 s / 3600,
+tylko gdy gcb=1 i falownik w MPPT lub LIMITED
+Tryby:
+maintenance on -> mode=MAINTENANCE, invA/invB=OFF, gcb=0, trk=STOW
+maintenance off -> mode=RUN, powrót do normalnej pracy
+shutdown -> mode=SHUTDOWN, invA/invB=OFF, gcb=0, trk=STOW, fan=0,
+zapis energy, zakończenie procesów
