@@ -162,10 +162,13 @@ typedef struct {            /* MQ_REPLY_FMT */
 } pv_reply_t;
 
 /* ---------- pakiet UDP od czujnika sieciowego (opcja) ---------- */
+#define UDP_MAX_AGE_US  2000000   /* pakiet starszy/nowszy niż 2 s od zegara bramki -> odrzucony */
+
 typedef struct __attribute__((packed)) {
     uint8_t  sensor;
+    uint64_t ts_us;          /* znacznik czasu nadawcy [us od 1970], ściśle rosnący, htobe64 */
     uint32_t value;          /* float jako 32 bity, htonl */
-    uint8_t  mac[32];        /* HMAC-SHA256 (OpenSSL) z pól powyżej */
+    uint8_t  mac[32];        /* HMAC-SHA256 (OpenSSL) z pól powyżej - także z ts_us */
 } udp_packet_t;
 
 #endif

@@ -9,6 +9,7 @@
  * Użycie: ./bin/pvsim [-u host] [-k plik_klucza]
  */
 #include <arpa/inet.h>
+#include <endian.h>
 #include <errno.h>
 #include <netdb.h>
 #include <poll.h>
@@ -29,6 +30,17 @@ static int farm_alive(void)
 {
     if (shm->mode == MODE_SHUTDOWN) return 0;                 /* zamykanie w toku   */
     return kill(shm->supervisor_pid, 0) == 0 || errno == EPERM; /* nadzorca istnieje? */
+}
+
+/* znacznik czasu do pakietu UDP: mikrosekundy, zawsze większy od poprzedniego */
+static uint64_t next_ts_us(void)
+{
+    static uint64_t last = 0;
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    uint64_t now = (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u;
+    if (now <= last) now = last + 1;
+    return last = now;
 }
 
 static void day(void)
@@ -137,6 +149,7 @@ int main(int argc, char **argv)
                 uint32_t bits;
                 memcpy(&bits, &f.value, sizeof bits);
                 pkt.sensor = (uint8_t)s;
+                pkt.ts_us  = htobe64(next_ts_us());   /* ochrona przed powtórzeniem */
                 pkt.value  = htonl(bits);
                 unsigned int len;
                 HMAC(EVP_sha256(), key, sizeof key, (unsigned char *)&pkt,
