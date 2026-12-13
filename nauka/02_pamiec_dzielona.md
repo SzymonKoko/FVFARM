@@ -16,6 +16,8 @@ synchronizacji** – tę zapewniają semafory.
 
 W Linuksie obiekt widać jako plik `/dev/shm/pv_shm`.
 
+![Jeden obiekt /dev/shm/pv_shm zmapowany do przestrzeni adresowych kilku procesów](diagrams/pamiec_dzielona.svg)
+
 ## W projekcie
 
 ### Tworzenie (nadzorca) – [src/common.c:42](../src/common.c#L42)

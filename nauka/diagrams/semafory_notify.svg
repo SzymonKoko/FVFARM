@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="290" viewBox="0 0 880 290" role="img" aria-label="P1 budzi sterowniki semaforami notify">
+<title>P1 budzi sterowniki semaforami notify</title>
+<style>
+.bg{fill:#ffffff}
+rect,polygon{stroke-width:1.5}
+.k-ext,.k-band{stroke-dasharray:5 4}
+.t{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.s{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#5b6470}
+.m{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:13px}
+.sm{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:11.5px}
+.h1{font:700 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.lbl{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#374151;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.e{fill:none;stroke-width:1.6}
+.dash{stroke-dasharray:6 4}
+.life{stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:4 4}
+.axis{stroke:#4b5563;stroke-width:1.4;fill:none}
+.k-proc{fill:#eaf2fb;stroke:#1d5fa8} .k-sup{fill:#eeeefc;stroke:#4338ca} .k-ipc{fill:#fdf3e3;stroke:#b45309} .k-ext{fill:#f3f1ec;stroke:#6b7280} .k-net{fill:#e7f5f3;stroke:#0f766e} .k-ok{fill:#e9f6ec;stroke:#1a7f37} .k-bad{fill:#fdecec;stroke:#b42318} .k-state{fill:#ffffff;stroke:#374151} .k-cellf{fill:#fbd9a5;stroke:#b45309} .k-m2{fill:#fde2e2;stroke:#b42318} .k-m1{fill:#fdf0d5;stroke:#b45309} .k-band{fill:#f7f6f2;stroke:#d6d2c8} .e-def{stroke:#4b5563} .h-def{fill:#4b5563} .c-def{fill:#4b5563} .e-data{stroke:#b45309} .h-data{fill:#b45309} .c-data{fill:#b45309} .e-mq{stroke:#7c3aed} .h-mq{fill:#7c3aed} .c-mq{fill:#7c3aed} .e-sig{stroke:#c2410c} .h-sig{fill:#c2410c} .c-sig{fill:#c2410c} .e-sem{stroke:#1d5fa8} .h-sem{fill:#1d5fa8} .c-sem{fill:#1d5fa8} .e-net{stroke:#0f766e} .h-net{fill:#0f766e} .c-net{fill:#0f766e} .e-ok{stroke:#1a7f37} .h-ok{fill:#1a7f37} .c-ok{fill:#1a7f37} .e-bad{stroke:#b42318} .h-bad{fill:#b42318} .c-bad{fill:#b42318}
+@media (prefers-color-scheme: dark) {
+.bg{fill:#171a1f}
+.t,.h1{fill:#e6e6e3}
+.s{fill:#9aa3ad}
+.lbl{fill:#c9d1d9;stroke:#171a1f}
+.axis{stroke:#9aa3ad}
+.k-proc{fill:#13263b;stroke:#7cb3f0} .k-sup{fill:#1d1c3d;stroke:#a5a3f5} .k-ipc{fill:#33240f;stroke:#f59e0b} .k-ext{fill:#1f2329;stroke:#9aa3ad} .k-net{fill:#0f2a27;stroke:#4fd1c5} .k-ok{fill:#12291b;stroke:#56d364} .k-bad{fill:#3a1616;stroke:#f87171} .k-state{fill:#171a1f;stroke:#c9d1d9} .k-cellf{fill:#5a3b0c;stroke:#f59e0b} .k-m2{fill:#3a1616;stroke:#f87171} .k-m1{fill:#33240f;stroke:#f59e0b} .k-band{fill:#1b1e24;stroke:#2f3540} .e-def{stroke:#9aa3ad} .h-def{fill:#9aa3ad} .c-def{fill:#9aa3ad} .e-data{stroke:#f59e0b} .h-data{fill:#f59e0b} .c-data{fill:#f59e0b} .e-mq{stroke:#b794f6} .h-mq{fill:#b794f6} .c-mq{fill:#b794f6} .e-sig{stroke:#fb923c} .h-sig{fill:#fb923c} .c-sig{fill:#fb923c} .e-sem{stroke:#7cb3f0} .h-sem{fill:#7cb3f0} .c-sem{fill:#7cb3f0} .e-net{stroke:#4fd1c5} .h-net{fill:#4fd1c5} .c-net{fill:#4fd1c5} .e-ok{stroke:#56d364} .h-ok{fill:#56d364} .c-ok{fill:#56d364} .e-bad{stroke:#f87171} .h-bad{fill:#f87171} .c-bad{fill:#f87171}
+}
+</style>
+<defs><marker id="a-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-def" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-data" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-mq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-mq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sig" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sem" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-net" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-net" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-ok" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-bad" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" x="0" y="0" width="880" height="290" rx="12"/>
+<rect class="k-proc" x="30" y="117" width="170" height="56" rx="8"/>
+<text class="t" x="115.0" y="142.0" text-anchor="middle">P1 sensors</text>
+<text class="s" x="115.0" y="159.0" text-anchor="middle">nowe dane w /pv_shm</text>
+<path class="e e-sem" d="M200,145 L265,145"/>
+<path class="e e-sem" d="M265,42 L265,246"/>
+<text class="lbl" x="232" y="137" text-anchor="middle">sem_post</text>
+<path class="e e-sem" d="M265,42 L330,42" marker-end="url(#a-sem)"/>
+<rect class="k-ipc" x="330" y="20" width="210" height="44" rx="8"/>
+<text class="t m" x="435.0" y="46.5" text-anchor="middle">notify[P_GRID]</text>
+<path class="e e-sem" d="M540,42 L660,42" marker-end="url(#a-sem)"/>
+<text class="lbl" x="600" y="35" text-anchor="middle">sem_wait</text>
+<rect class="k-proc" x="660" y="20" width="190" height="44" rx="8"/>
+<text class="t" x="755.0" y="39.0" text-anchor="middle">P2 grid</text>
+<text class="s" x="755.0" y="56.0" text-anchor="middle">śpi → budzi się</text>
+<path class="e e-sem" d="M265,110 L330,110" marker-end="url(#a-sem)"/>
+<rect class="k-ipc" x="330" y="88" width="210" height="44" rx="8"/>
+<text class="t m" x="435.0" y="114.5" text-anchor="middle">notify[P_INVERTER]</text>
+<path class="e e-sem" d="M540,110 L660,110" marker-end="url(#a-sem)"/>
+<text class="lbl" x="600" y="103" text-anchor="middle">sem_wait</text>
+<rect class="k-proc" x="660" y="88" width="190" height="44" rx="8"/>
+<text class="t" x="755.0" y="107.0" text-anchor="middle">P3 inverter</text>
+<text class="s" x="755.0" y="124.0" text-anchor="middle">śpi → budzi się</text>
+<path class="e e-sem" d="M265,178 L330,178" marker-end="url(#a-sem)"/>
+<rect class="k-ipc" x="330" y="156" width="210" height="44" rx="8"/>
+<text class="t m" x="435.0" y="182.5" text-anchor="middle">notify[P_TRACKER]</text>
+<path class="e e-sem" d="M540,178 L660,178" marker-end="url(#a-sem)"/>
+<text class="lbl" x="600" y="171" text-anchor="middle">sem_wait</text>
+<rect class="k-proc" x="660" y="156" width="190" height="44" rx="8"/>
+<text class="t" x="755.0" y="175.0" text-anchor="middle">P4 tracker</text>
+<text class="s" x="755.0" y="192.0" text-anchor="middle">śpi → budzi się</text>
+<path class="e e-sem" d="M265,246 L330,246" marker-end="url(#a-sem)"/>
+<rect class="k-ipc" x="330" y="224" width="210" height="44" rx="8"/>
+<text class="t m" x="435.0" y="250.5" text-anchor="middle">notify[P_THERMAL]</text>
+<path class="e e-sem" d="M540,246 L660,246" marker-end="url(#a-sem)"/>
+<text class="lbl" x="600" y="239" text-anchor="middle">sem_wait</text>
+<rect class="k-proc" x="660" y="224" width="190" height="44" rx="8"/>
+<text class="t" x="755.0" y="243.0" text-anchor="middle">P5 thermal</text>
+<text class="s" x="755.0" y="260.0" text-anchor="middle">śpi → budzi się</text>
+</svg>

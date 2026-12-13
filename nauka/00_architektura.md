@@ -2,6 +2,7 @@
 
 Program `pvfarm` (nadzorca) tworzy obiekty IPC i przez `fork()` uruchamia procesy P1–P8
 (z opcją `-u` także P9). Procesy:
+
 - dzielą **stan** w pamięci dzielonej chronionej **semaforem**,
 - przekazują **komunikaty czujników** przez bufor producent–konsument,
 - wysyłają **zdarzenia** i **polecenia** kolejkami komunikatów,
@@ -9,26 +10,7 @@ Program `pvfarm` (nadzorca) tworzy obiekty IPC i przez `fork()` uruchamia proces
 
 Czujniki symuluje osobny program `pvsim` – to „otoczenie”, nie część systemu.
 
-```
-  pvsim (producent) ──ring_put──┐                          pamięć dzielona /pv_shm
-  pvsim -u ──UDP+HMAC──▶ P9 ────┤                    ┌─────────────────────────────┐
-                                ▼                    │ meas[], gcb, inv[], trk,    │
-                     bufor cykliczny (16)            │ fan, alarm, cond, energy,   │
-                                │ ring_get           │ tablica procesów            │
-                                ▼                    │  (semafor /pv_state)        │
-                       P1 sensors (konsument) ──────▶└─────────────────────────────┘
-                                │ sem_post(notify)       ▲ odczyt/zapis
-                                ▼                        │
-            P2 grid   P3 inverter   P4 tracker   P5 thermal   P6 energy (co 1 s)
-                                │ mq_send /pv_events
-                                ▼
-                          P7 alarm (konsument zdarzeń)
-
-  pvctl ──/pv_cmd──▶ P8 admin ──/pv_reply_<pid>──▶ pvctl
-                       │ kill(SIGTERM): restart procesu / zatrzymanie systemu
-                       ▼
-                  nadzorca: fork(), waitpid(), restart, sprzątanie IPC
-```
+![Architektura: przepływ danych czujników, pamięć dzielona, kolejki i sygnały](diagrams/architektura.svg)
 
 ## Nazwy obiektów IPC – [include/pv.h:16](../include/pv.h#L16)
 

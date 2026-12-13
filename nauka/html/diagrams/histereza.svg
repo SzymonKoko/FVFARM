@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="290" viewBox="0 0 720 290" role="img" aria-label="Histereza wentylatora: włącz &gt; 40 °C, wyłącz &lt; 35 °C">
+<title>Histereza wentylatora: włącz &gt; 40 °C, wyłącz &lt; 35 °C</title>
+<style>
+.bg{fill:#ffffff}
+rect,polygon{stroke-width:1.5}
+.k-ext,.k-band{stroke-dasharray:5 4}
+.t{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.s{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#5b6470}
+.m{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:13px}
+.sm{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:11.5px}
+.h1{font:700 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.lbl{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#374151;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.e{fill:none;stroke-width:1.6}
+.dash{stroke-dasharray:6 4}
+.life{stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:4 4}
+.axis{stroke:#4b5563;stroke-width:1.4;fill:none}
+.k-proc{fill:#eaf2fb;stroke:#1d5fa8} .k-sup{fill:#eeeefc;stroke:#4338ca} .k-ipc{fill:#fdf3e3;stroke:#b45309} .k-ext{fill:#f3f1ec;stroke:#6b7280} .k-net{fill:#e7f5f3;stroke:#0f766e} .k-ok{fill:#e9f6ec;stroke:#1a7f37} .k-bad{fill:#fdecec;stroke:#b42318} .k-state{fill:#ffffff;stroke:#374151} .k-cellf{fill:#fbd9a5;stroke:#b45309} .k-m2{fill:#fde2e2;stroke:#b42318} .k-m1{fill:#fdf0d5;stroke:#b45309} .k-band{fill:#f7f6f2;stroke:#d6d2c8} .e-def{stroke:#4b5563} .h-def{fill:#4b5563} .c-def{fill:#4b5563} .e-data{stroke:#b45309} .h-data{fill:#b45309} .c-data{fill:#b45309} .e-mq{stroke:#7c3aed} .h-mq{fill:#7c3aed} .c-mq{fill:#7c3aed} .e-sig{stroke:#c2410c} .h-sig{fill:#c2410c} .c-sig{fill:#c2410c} .e-sem{stroke:#1d5fa8} .h-sem{fill:#1d5fa8} .c-sem{fill:#1d5fa8} .e-net{stroke:#0f766e} .h-net{fill:#0f766e} .c-net{fill:#0f766e} .e-ok{stroke:#1a7f37} .h-ok{fill:#1a7f37} .c-ok{fill:#1a7f37} .e-bad{stroke:#b42318} .h-bad{fill:#b42318} .c-bad{fill:#b42318}
+@media (prefers-color-scheme: dark) {
+.bg{fill:#171a1f}
+.t,.h1{fill:#e6e6e3}
+.s{fill:#9aa3ad}
+.lbl{fill:#c9d1d9;stroke:#171a1f}
+.axis{stroke:#9aa3ad}
+.k-proc{fill:#13263b;stroke:#7cb3f0} .k-sup{fill:#1d1c3d;stroke:#a5a3f5} .k-ipc{fill:#33240f;stroke:#f59e0b} .k-ext{fill:#1f2329;stroke:#9aa3ad} .k-net{fill:#0f2a27;stroke:#4fd1c5} .k-ok{fill:#12291b;stroke:#56d364} .k-bad{fill:#3a1616;stroke:#f87171} .k-state{fill:#171a1f;stroke:#c9d1d9} .k-cellf{fill:#5a3b0c;stroke:#f59e0b} .k-m2{fill:#3a1616;stroke:#f87171} .k-m1{fill:#33240f;stroke:#f59e0b} .k-band{fill:#1b1e24;stroke:#2f3540} .e-def{stroke:#9aa3ad} .h-def{fill:#9aa3ad} .c-def{fill:#9aa3ad} .e-data{stroke:#f59e0b} .h-data{fill:#f59e0b} .c-data{fill:#f59e0b} .e-mq{stroke:#b794f6} .h-mq{fill:#b794f6} .c-mq{fill:#b794f6} .e-sig{stroke:#fb923c} .h-sig{fill:#fb923c} .c-sig{fill:#fb923c} .e-sem{stroke:#7cb3f0} .h-sem{fill:#7cb3f0} .c-sem{fill:#7cb3f0} .e-net{stroke:#4fd1c5} .h-net{fill:#4fd1c5} .c-net{fill:#4fd1c5} .e-ok{stroke:#56d364} .h-ok{fill:#56d364} .c-ok{fill:#56d364} .e-bad{stroke:#f87171} .h-bad{fill:#f87171} .c-bad{fill:#f87171}
+}
+</style>
+<defs><marker id="a-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-def" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-data" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-mq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-mq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sig" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sem" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-net" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-net" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-ok" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-bad" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" x="0" y="0" width="720" height="290" rx="12"/>
+<rect class="k-band" x="280" y="70" width="200" height="165" rx="6"/>
+<text class="s" x="380.0" y="62" text-anchor="middle">strefa histerezy – stan bez zmian</text>
+<path class="e e-def" d="M80,245 L690,245" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M80,245 L80,60" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M80,245 L80,251"/>
+<text class="s" x="80" y="266" text-anchor="middle">30</text>
+<path class="e e-def" d="M280,245 L280,251"/>
+<text class="s" x="280" y="266" text-anchor="middle">35</text>
+<path class="e e-def" d="M480,245 L480,251"/>
+<text class="s" x="480" y="266" text-anchor="middle">40</text>
+<path class="e e-def" d="M680,245 L680,251"/>
+<text class="s" x="680" y="266" text-anchor="middle">45</text>
+<text class="s" x="690" y="284" text-anchor="end">Tinv [°C]</text>
+<text class="s" x="70" y="224" text-anchor="end">wył.</text>
+<text class="s" x="70" y="94" text-anchor="end">wł.</text>
+<text class="s" x="70" y="46" text-anchor="start">wentylator</text>
+<path class="e e-sig" d="M80,220 L480,220"/>
+<path class="e e-sig" d="M130,220 L170,220" marker-end="url(#a-sig)"/>
+<path class="e e-sig" d="M480,220 L480,90" marker-end="url(#a-sig)"/>
+<path class="e e-sig" d="M480,90 L680,90"/>
+<path class="e e-sem" d="M680,90 L280,90"/>
+<path class="e e-sem" d="M650,90 L610,90" marker-end="url(#a-sem)"/>
+<path class="e e-sem" d="M280,90 L280,220" marker-end="url(#a-sem)"/>
+<text class="lbl" x="490" y="160" text-anchor="start">grzanie: włącz</text>
+<text class="lbl" x="490" y="176" text-anchor="start">gdy Tinv &gt; 40</text>
+<text class="lbl" x="270" y="160" text-anchor="end">chłodzenie: wyłącz</text>
+<text class="lbl" x="270" y="176" text-anchor="end">gdy Tinv &lt; 35</text>
+</svg>

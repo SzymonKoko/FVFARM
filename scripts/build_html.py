@@ -6,16 +6,22 @@ Uruchomienie (bez instalowania niczego na stałe):
 
     uv run --with markdown --with pygments scripts/build_html.py
 
+Najpierw generuje schematy (build_diagrams.py -> nauka/diagrams/*.svg) i kopiuje je
+do nauka/html/diagrams/. Obrazek z Markdowna staje się <figure> z podpisem z tekstu alt.
+
 Linki do kodu (../src/plik.c#L27) zamieniane są na linki do GitHuba, przypięte do
 bieżącego commita - otwierają się dokładnie na tej linii, którą opisuje tekst.
 """
 import html
 import pathlib
 import re
+import shutil
 import subprocess
 
 import markdown
 from pygments.formatters import HtmlFormatter
+
+import build_diagrams
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "nauka"
@@ -54,6 +60,10 @@ def render(text: str) -> str:
     )
     # tabele w przewijanym pojemniku (wąskie ekrany), linki do GitHuba w nowej karcie
     body = body.replace("<table>", '<div class="table-wrap"><table>').replace("</table>", "</table></div>")
+    # schemat: <p><img alt="opis" src="..."></p>  ->  <figure> z podpisem
+    body = re.sub(r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>',
+                  r'<figure><a href="\2" target="_blank" title="Otwórz w pełnym rozmiarze">'
+                  r'<img src="\2" alt="\1" loading="lazy"></a><figcaption>\1</figcaption></figure>', body)
     body = body.replace('<a href="https://', '<a target="_blank" rel="noopener" href="https://')
     return body
 
@@ -93,6 +103,9 @@ PAGE = """<!DOCTYPE html>
 
 def build():
     OUT.mkdir(exist_ok=True)
+    build_diagrams.main()
+    shutil.rmtree(OUT / "diagrams", ignore_errors=True)
+    shutil.copytree(SRC / "diagrams", OUT / "diagrams")
     files = sorted(SRC.glob("*.md"), key=lambda p: (p.stem != "README", p.stem))
     pages = [(f, out_name(f), page_title(f.read_text(encoding="utf-8"))) for f in files]
 

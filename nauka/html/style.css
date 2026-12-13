@@ -129,6 +129,16 @@ table { border-collapse: collapse; width: 100%; font-size: 15px; }
 th, td { border: 1px solid var(--border); padding: 7px 11px; text-align: left; vertical-align: top; }
 th { background: var(--code-bg); font-weight: 600; }
 
+/* ---- schematy (SVG z build_diagrams.py) ---- */
+figure {
+  margin: 22px 0 26px; padding: 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  overflow-x: auto;
+}
+figure img { display: block; width: 100%; height: auto; margin: 0 auto; }
+figure a { display: block; }
+figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; }
+
 /* ---- poprzedni / następny ---- */
 .pager {
   max-width: 820px;
@@ -152,12 +162,15 @@ th { background: var(--code-bg); font-weight: 600; }
   #menu:checked ~ .layout .sidebar { display: block; }
   main { padding: 24px 16px 40px; }
   h1 { font-size: 1.6rem; }
+  figure { padding: 8px; }
+  figure img { min-width: 620px; }   /* czytelny tekst; schemat przewija się w poziomie */
 }
 
 @media print {
   .topbar, .sidebar, .pager { display: none; }
   .layout { display: block; }
   main { padding: 0; }
+  figure { break-inside: avoid; overflow: visible; }
 }
 
 /* ---- kolorowanie kodu (Pygments) ---- */

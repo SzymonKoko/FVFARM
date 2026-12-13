@@ -18,14 +18,7 @@ else                                          nst[x] = INV_MPPT;
 
 Kolejność warunków = priorytet: najpierw awaria i bezpieczeństwo, na końcu normalna praca.
 
-```
- FAULT ──ack (przyczyna ustąpiła)──▶ STANDBY ◀── gcb=0 / noc / vdc<150
-   ▲                                    │ ▲
-   │ vdc>900 / idc>14                   ▼ │
-   └──────────────── MPPT ◀──▶ LIMITED (limit<100 lub tinv>70)
-                       │
-                       └──▶ OFF (serwis / shutdown / tinv>80)
-```
+![Automat stanów falownika. Z STANDBY falownik może też przejść od razu do LIMITED, jeśli limit < 100.](diagrams/falownik_automat.svg)
 
 ### Histereza – wentylator, [src/p5_thermal.c:24](../src/p5_thermal.c#L24)
 
@@ -37,6 +30,8 @@ if (tinv < FAN_OFF_T) new_fan = 0;
 
 Bez histerezy przy ~40 °C wentylator przełączałby się kilka razy na sekundę.
 To samo dla wiatru: STOW > 18 m/s, powrót < 12 m/s.
+
+![Histereza wentylatora: włącza się powyżej 40 °C, wyłącza poniżej 35 °C, a pomiędzy zostaje w poprzednim stanie](diagrams/histereza.svg)
 
 ### Timer „przez N sekund” – [src/common.c:203](../src/common.c#L203)
 

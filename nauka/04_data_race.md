@@ -18,14 +18,9 @@ sem_post(&mutex);   // wyjście
 
 To trzy kroki procesora: **odczyt → dodanie → zapis**.
 
-| Czas | Proces A | Proces B | licznik |
-|---|---|---|---|
-| 1 | odczyt: 5 | | 5 |
-| 2 | | odczyt: 5 | 5 |
-| 3 | zapis: 6 | | 6 |
-| 4 | | zapis: 6 | **6** (powinno być 7) |
+![Ten sam licznik++ w dwóch procesach: bez semafora zapis B nadpisuje zapis A, z semaforem sekcje idą po kolei](diagrams/data_race.svg)
 
-Jedno zwiększenie zginęło.
+Bez semafora jedno zwiększenie ginie. Z semaforem B czeka, aż A skończy całe „odczyt → dodanie → zapis”.
 
 ## Demonstracja – [tools/race_demo.c:38](../tools/race_demo.c#L38)
 

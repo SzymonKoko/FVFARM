@@ -14,12 +14,7 @@
 **Dlaczego UDP dla czujników?** Pomiary są cykliczne: zgubiony pomiar zastąpi następny za 0,5 s.
 Ponowne wysyłanie starego pomiaru (TCP) tylko opóźniałoby nowe dane.
 
-```
-P9 netgw (odbiorca)              pvsim -u (nadawca)
-socket(AF_INET, SOCK_DGRAM)      socket(AF_INET, SOCK_DGRAM)
-bind(0.0.0.0:5555)
-recvfrom()   ◀──── datagram ──── sendto(IP:5555)
-```
+![Wywołania gniazd UDP po obu stronach i układ bajtów pakietu udp_packet_t](diagrams/udp.svg)
 
 `htonl()` / `ntohl()` – zamiana kolejności bajtów na sieciową i z powrotem (różne procesory
 zapisują liczby różnie).

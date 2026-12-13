@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-label="Cykl życia procesu: fork, zombie, waitpid, restart">
+<title>Cykl życia procesu: fork, zombie, waitpid, restart</title>
+<style>
+.bg{fill:#ffffff}
+rect,polygon{stroke-width:1.5}
+.k-ext,.k-band{stroke-dasharray:5 4}
+.t{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.s{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#5b6470}
+.m{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:13px}
+.sm{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:11.5px}
+.h1{font:700 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.lbl{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#374151;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.e{fill:none;stroke-width:1.6}
+.dash{stroke-dasharray:6 4}
+.life{stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:4 4}
+.axis{stroke:#4b5563;stroke-width:1.4;fill:none}
+.k-proc{fill:#eaf2fb;stroke:#1d5fa8} .k-sup{fill:#eeeefc;stroke:#4338ca} .k-ipc{fill:#fdf3e3;stroke:#b45309} .k-ext{fill:#f3f1ec;stroke:#6b7280} .k-net{fill:#e7f5f3;stroke:#0f766e} .k-ok{fill:#e9f6ec;stroke:#1a7f37} .k-bad{fill:#fdecec;stroke:#b42318} .k-state{fill:#ffffff;stroke:#374151} .k-cellf{fill:#fbd9a5;stroke:#b45309} .k-m2{fill:#fde2e2;stroke:#b42318} .k-m1{fill:#fdf0d5;stroke:#b45309} .k-band{fill:#f7f6f2;stroke:#d6d2c8} .e-def{stroke:#4b5563} .h-def{fill:#4b5563} .c-def{fill:#4b5563} .e-data{stroke:#b45309} .h-data{fill:#b45309} .c-data{fill:#b45309} .e-mq{stroke:#7c3aed} .h-mq{fill:#7c3aed} .c-mq{fill:#7c3aed} .e-sig{stroke:#c2410c} .h-sig{fill:#c2410c} .c-sig{fill:#c2410c} .e-sem{stroke:#1d5fa8} .h-sem{fill:#1d5fa8} .c-sem{fill:#1d5fa8} .e-net{stroke:#0f766e} .h-net{fill:#0f766e} .c-net{fill:#0f766e} .e-ok{stroke:#1a7f37} .h-ok{fill:#1a7f37} .c-ok{fill:#1a7f37} .e-bad{stroke:#b42318} .h-bad{fill:#b42318} .c-bad{fill:#b42318}
+@media (prefers-color-scheme: dark) {
+.bg{fill:#171a1f}
+.t,.h1{fill:#e6e6e3}
+.s{fill:#9aa3ad}
+.lbl{fill:#c9d1d9;stroke:#171a1f}
+.axis{stroke:#9aa3ad}
+.k-proc{fill:#13263b;stroke:#7cb3f0} .k-sup{fill:#1d1c3d;stroke:#a5a3f5} .k-ipc{fill:#33240f;stroke:#f59e0b} .k-ext{fill:#1f2329;stroke:#9aa3ad} .k-net{fill:#0f2a27;stroke:#4fd1c5} .k-ok{fill:#12291b;stroke:#56d364} .k-bad{fill:#3a1616;stroke:#f87171} .k-state{fill:#171a1f;stroke:#c9d1d9} .k-cellf{fill:#5a3b0c;stroke:#f59e0b} .k-m2{fill:#3a1616;stroke:#f87171} .k-m1{fill:#33240f;stroke:#f59e0b} .k-band{fill:#1b1e24;stroke:#2f3540} .e-def{stroke:#9aa3ad} .h-def{fill:#9aa3ad} .c-def{fill:#9aa3ad} .e-data{stroke:#f59e0b} .h-data{fill:#f59e0b} .c-data{fill:#f59e0b} .e-mq{stroke:#b794f6} .h-mq{fill:#b794f6} .c-mq{fill:#b794f6} .e-sig{stroke:#fb923c} .h-sig{fill:#fb923c} .c-sig{fill:#fb923c} .e-sem{stroke:#7cb3f0} .h-sem{fill:#7cb3f0} .c-sem{fill:#7cb3f0} .e-net{stroke:#4fd1c5} .h-net{fill:#4fd1c5} .c-net{fill:#4fd1c5} .e-ok{stroke:#56d364} .h-ok{fill:#56d364} .c-ok{fill:#56d364} .e-bad{stroke:#f87171} .h-bad{fill:#f87171} .c-bad{fill:#f87171}
+}
+</style>
+<defs><marker id="a-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-def" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-data" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-mq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-mq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sig" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sem" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-net" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-net" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-ok" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-bad" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" x="0" y="0" width="960" height="420" rx="12"/>
+<rect class="k-sup" x="40" y="40" width="190" height="56" rx="8"/>
+<text class="t" x="135.0" y="65.0" text-anchor="middle">start_process(id)</text>
+<text class="s" x="135.0" y="82.0" text-anchor="middle">supervisor.c</text>
+<rect class="k-sup" x="290" y="40" width="120" height="56" rx="8"/>
+<text class="t" x="350.0" y="72.5" text-anchor="middle">fork()</text>
+<rect class="k-proc" x="480" y="10" width="240" height="56" rx="8"/>
+<text class="t" x="600.0" y="35.0" text-anchor="middle">dziecko (pid == 0)</text>
+<text class="s" x="600.0" y="52.0" text-anchor="middle">FUNCS[id]() – while (!stop_flag)</text>
+<rect class="k-sup" x="480" y="90" width="240" height="56" rx="8"/>
+<text class="t" x="600.0" y="115.0" text-anchor="middle">rodzic (pid &gt; 0)</text>
+<text class="s" x="600.0" y="132.0" text-anchor="middle">proc[id]: pid, RUNNING</text>
+<rect class="k-proc" x="780" y="10" width="160" height="56" rx="8"/>
+<text class="t" x="860.0" y="35.0" text-anchor="middle">koniec procesu</text>
+<text class="s" x="860.0" y="52.0" text-anchor="middle">exit(0) albo sygnał</text>
+<rect class="k-bad" x="780" y="130" width="160" height="56" rx="8"/>
+<text class="t" x="860.0" y="155.0" text-anchor="middle">zombie (Z)</text>
+<text class="s" x="860.0" y="172.0" text-anchor="middle">czeka na waitpid</text>
+<rect class="k-sup" x="700" y="240" width="240" height="56" rx="8"/>
+<text class="t" x="820.0" y="265.0" text-anchor="middle">waitpid(-1, &amp;st, WNOHANG)</text>
+<text class="s" x="820.0" y="282.0" text-anchor="middle">nadzorca, co 1 s</text>
+<polygon class="k-sup" points="560,233.0 635.0,268 560,303.0 485.0,268"/>
+<text class="t" x="560" y="267" text-anchor="middle">zamykanie?</text>
+<text class="s" x="560" y="282" text-anchor="middle">stop_flag</text>
+<polygon class="k-sup" points="330,233.0 405.0,268 330,303.0 255.0,268"/>
+<text class="t" x="330" y="273" text-anchor="middle">restarts &lt; 5 ?</text>
+<rect class="k-ext" x="485" y="350" width="150" height="44" rx="8"/>
+<text class="t" x="560.0" y="376.5" text-anchor="middle">nie restartuj</text>
+<rect class="k-bad" x="255" y="350" width="150" height="44" rx="8"/>
+<text class="t" x="330.0" y="376.5" text-anchor="middle">PS_FAILED</text>
+<path class="e e-def" d="M230,68 L290,68" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M410,58 L445,58 L445,38 L480,38" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M410,78 L445,78 L445,118 L480,118" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M720,38 L780,38" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M860,66 L860,130" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M860,186 L860,240" marker-end="url(#a-def)"/>
+<text class="lbl" x="852" y="218" text-anchor="end">odczyt kodu wyjścia</text>
+<path class="e e-def" d="M700,268 L635,268" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M560,303 L560,350" marker-end="url(#a-def)"/>
+<text class="lbl" x="568" y="330" text-anchor="start">tak</text>
+<path class="e e-def" d="M485,268 L405,268" marker-end="url(#a-def)"/>
+<text class="lbl" x="445" y="260" text-anchor="middle">nie</text>
+<path class="e e-bad" d="M330,303 L330,350" marker-end="url(#a-bad)"/>
+<text class="lbl" x="338" y="330" text-anchor="start">nie</text>
+<path class="e e-ok" d="M255,268 L135,268 L135,96" marker-end="url(#a-ok)"/>
+<text class="lbl" x="145" y="170" text-anchor="start">tak: restarts++</text>
+<text class="lbl" x="145" y="185" text-anchor="start">ponowny fork()</text>
+</svg>

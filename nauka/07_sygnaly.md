@@ -62,6 +62,8 @@ lock_state(); shm->gcb = 0; unlock_state();     /* stan bezpieczny */
 
 ## Ścieżka `shutdown`
 
+![Ścieżka shutdown: pvctl → P8 → SIGTERM do nadzorcy → SIGTERM do dzieci → stany bezpieczne → wait i sprzątanie IPC](diagrams/shutdown.svg)
+
 1. `pvctl shutdown` → P8 → `kill(nadzorca, SIGTERM)`.
 2. Nadzorca: handler ustawia `stop_flag`, `sleep(1)` zostaje przerwany, pętla się kończy.
 3. Nadzorca: `mode = SHUTDOWN`, `SIGTERM` do każdego dziecka.

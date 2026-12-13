@@ -24,6 +24,8 @@ Nie piszemy własnych algorytmów kryptograficznych – to łatwo zrobić źle. 
 
 ## 1. Logowanie administratora
 
+![Hasło: openssl passwd -6 zapisuje hash z solą, przy logowaniu crypt() liczy hash ponownie z tą samą solą](diagrams/haslo.svg)
+
 Tworzenie konta (`make setup`):
 
 ```bash
@@ -55,12 +57,15 @@ podanego hasła tą samą metodą. Jeśli wynik jest identyczny, hasło jest pop
 jest zapisane.
 
 Dodatkowo – [src/p8_admin.c:133](../src/p8_admin.c#L133):
+
 - bez zalogowania P8 odrzuca polecenia („najpierw: login”),
 - błędne hasło → zdarzenie WARN w dzienniku i `sleep(1)` (utrudnia zgadywanie),
 - komunikat „błędny login **lub** hasło” nie zdradza, czy użytkownik istnieje,
 - `pvctl` czyta hasło funkcją `getpass()` – bez wyświetlania na ekranie ([tools/pvctl.c:43](../tools/pvctl.c#L43)).
 
 ## 2. Podpis pakietów UDP – HMAC-SHA256 z OpenSSL
+
+![HMAC: nadawca podpisuje dane kluczem, odbiorca liczy podpis jeszcze raz i porównuje w stałym czasie](diagrams/hmac.svg)
 
 Nadawca (`pvsim`) – [tools/pvsim.c:133](../tools/pvsim.c#L133):
 

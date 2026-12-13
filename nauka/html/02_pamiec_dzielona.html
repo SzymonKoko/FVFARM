@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
   </nav>
   <main>
     <article>
@@ -70,8 +70,9 @@ synchronizacji</strong> – tę zapewniają semafory.</p>
 </tbody>
 </table></div>
 <p>W Linuksie obiekt widać jako plik <code>/dev/shm/pv_shm</code>.</p>
+<figure><a href="diagrams/pamiec_dzielona.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/pamiec_dzielona.svg" alt="Jeden obiekt /dev/shm/pv_shm zmapowany do przestrzeni adresowych kilku procesów" loading="lazy"></a><figcaption>Jeden obiekt /dev/shm/pv_shm zmapowany do przestrzeni adresowych kilku procesów</figcaption></figure>
 <h2 id="w-projekcie">W projekcie</h2>
-<h3 id="tworzenie-nadzorca-srccommonc42">Tworzenie (nadzorca) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L42">src/common.c:42</a></h3>
+<h3 id="tworzenie-nadzorca-srccommonc42">Tworzenie (nadzorca) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L42">src/common.c:42</a></h3>
 <div class="code"><pre><span></span><code><span class="cm">/* 1. pamięć dzielona: shm_open -&gt; ftruncate -&gt; mmap */</span>
 <span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm_open</span><span class="p">(</span><span class="n">SHM_NAME</span><span class="p">,</span><span class="w"> </span><span class="n">O_CREAT</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">O_RDWR</span><span class="p">,</span><span class="w"> </span><span class="mo">0600</span><span class="p">);</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">perror</span><span class="p">(</span><span class="s">"shm_open"</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
@@ -83,7 +84,7 @@ synchronizacji</strong> – tę zapewniają semafory.</p>
 
 <p>Cała pamięć to jedna struktura C <code>pv_shm_t</code>, więc używamy jej zwyczajnie: <code>shm-&gt;gcb = 1;</code>.
 Po <code>mmap</code> deskryptor można zamknąć – mapowanie zostaje.</p>
-<h3 id="co-jest-w-srodku-includepvh119">Co jest w środku – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/include/pv.h#L119">include/pv.h:119</a></h3>
+<h3 id="co-jest-w-srodku-includepvh119">Co jest w środku – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/include/pv.h#L119">include/pv.h:119</a></h3>
 <div class="code"><pre><span></span><code><span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kt">pid_t</span><span class="w">       </span><span class="n">supervisor_pid</span><span class="p">;</span><span class="w">   </span><span class="cm">/* stałe - ustawiane przed fork()  */</span>
 <span class="w">    </span><span class="kt">int</span><span class="w">         </span><span class="n">time_scale</span><span class="p">;</span>
@@ -103,14 +104,14 @@ Po <code>mmap</code> deskryptor można zamknąć – mapowanie zostaje.</p>
 </code></pre></div>
 
 <p>Przy każdym polu jest napisane, kto je zmienia – każde pole ma <strong>jednego pisarza</strong>.</p>
-<h3 id="doaczenie-programu-zewnetrznego-pvsim-srccommonc82">Dołączenie programu zewnętrznego (pvsim) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L82">src/common.c:82</a></h3>
+<h3 id="doaczenie-programu-zewnetrznego-pvsim-srccommonc82">Dołączenie programu zewnętrznego (pvsim) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L82">src/common.c:82</a></h3>
 <div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm_open</span><span class="p">(</span><span class="n">SHM_NAME</span><span class="p">,</span><span class="w"> </span><span class="n">O_RDWR</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">          </span><span class="cm">/* bez O_CREAT - musi istnieć */</span>
 <span class="p">...</span>
 <span class="n">shm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mmap</span><span class="p">(</span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">pv_shm_t</span><span class="p">),</span><span class="w"> </span><span class="n">PROT_READ</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">PROT_WRITE</span><span class="p">,</span><span class="w"> </span><span class="n">MAP_SHARED</span><span class="p">,</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
 </code></pre></div>
 
 <p><code>pvsim</code> nie jest dzieckiem nadzorcy, więc otwiera obiekt po nazwie.</p>
-<h3 id="usuwanie-srccommonc93">Usuwanie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L93">src/common.c:93</a></h3>
+<h3 id="usuwanie-srccommonc93">Usuwanie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L93">src/common.c:93</a></h3>
 <p><code>munmap()</code> + <code>shm_unlink()</code> – nadzorca robi to na końcu, zgodnie z wymaganiem „proces główny
 inicjalizuje pamięć dzieloną i przed zakończeniem usuwa obiekty systemowe”.</p>
 <h2 id="pytania">Pytania</h2>

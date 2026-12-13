@@ -3,6 +3,7 @@
 ## Teoria
 
 Producent tworzy dane, konsument je zużywa, między nimi bufor o pojemności N:
+
 1. konsument nie może brać z pustego bufora,
 2. producent nie może pisać do pełnego (nie nadpisuje danych),
 3. operacje na buforze nie mogą się przeplatać.
@@ -25,11 +26,7 @@ wszystkie po kolei, a nikt nie czeka aktywnie.
 
 ## W projekcie
 
-```
-pvsim (producent)  ──┐
-                     ├──▶  bufor 16 komunikatów w /pv_shm  ──▶  P1 sensors (konsument)
-P9 netgw (producent) ┘
-```
+![Bufor cykliczny 16 miejsc w /pv_shm: producenci piszą pod in, P1 czyta spod out; semafory liczą wolne i zajęte miejsca](diagrams/bufor_cykliczny.svg)
 
 Bufor – [include/pv.h:76](../include/pv.h#L76):
 

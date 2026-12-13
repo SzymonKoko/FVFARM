@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-label="Data race: licznik++ bez semafora i z semaforem">
+<title>Data race: licznik++ bez semafora i z semaforem</title>
+<style>
+.bg{fill:#ffffff}
+rect,polygon{stroke-width:1.5}
+.k-ext,.k-band{stroke-dasharray:5 4}
+.t{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.s{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#5b6470}
+.m{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:13px}
+.sm{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:11.5px}
+.h1{font:700 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.lbl{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#374151;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.e{fill:none;stroke-width:1.6}
+.dash{stroke-dasharray:6 4}
+.life{stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:4 4}
+.axis{stroke:#4b5563;stroke-width:1.4;fill:none}
+.k-proc{fill:#eaf2fb;stroke:#1d5fa8} .k-sup{fill:#eeeefc;stroke:#4338ca} .k-ipc{fill:#fdf3e3;stroke:#b45309} .k-ext{fill:#f3f1ec;stroke:#6b7280} .k-net{fill:#e7f5f3;stroke:#0f766e} .k-ok{fill:#e9f6ec;stroke:#1a7f37} .k-bad{fill:#fdecec;stroke:#b42318} .k-state{fill:#ffffff;stroke:#374151} .k-cellf{fill:#fbd9a5;stroke:#b45309} .k-m2{fill:#fde2e2;stroke:#b42318} .k-m1{fill:#fdf0d5;stroke:#b45309} .k-band{fill:#f7f6f2;stroke:#d6d2c8} .e-def{stroke:#4b5563} .h-def{fill:#4b5563} .c-def{fill:#4b5563} .e-data{stroke:#b45309} .h-data{fill:#b45309} .c-data{fill:#b45309} .e-mq{stroke:#7c3aed} .h-mq{fill:#7c3aed} .c-mq{fill:#7c3aed} .e-sig{stroke:#c2410c} .h-sig{fill:#c2410c} .c-sig{fill:#c2410c} .e-sem{stroke:#1d5fa8} .h-sem{fill:#1d5fa8} .c-sem{fill:#1d5fa8} .e-net{stroke:#0f766e} .h-net{fill:#0f766e} .c-net{fill:#0f766e} .e-ok{stroke:#1a7f37} .h-ok{fill:#1a7f37} .c-ok{fill:#1a7f37} .e-bad{stroke:#b42318} .h-bad{fill:#b42318} .c-bad{fill:#b42318}
+@media (prefers-color-scheme: dark) {
+.bg{fill:#171a1f}
+.t,.h1{fill:#e6e6e3}
+.s{fill:#9aa3ad}
+.lbl{fill:#c9d1d9;stroke:#171a1f}
+.axis{stroke:#9aa3ad}
+.k-proc{fill:#13263b;stroke:#7cb3f0} .k-sup{fill:#1d1c3d;stroke:#a5a3f5} .k-ipc{fill:#33240f;stroke:#f59e0b} .k-ext{fill:#1f2329;stroke:#9aa3ad} .k-net{fill:#0f2a27;stroke:#4fd1c5} .k-ok{fill:#12291b;stroke:#56d364} .k-bad{fill:#3a1616;stroke:#f87171} .k-state{fill:#171a1f;stroke:#c9d1d9} .k-cellf{fill:#5a3b0c;stroke:#f59e0b} .k-m2{fill:#3a1616;stroke:#f87171} .k-m1{fill:#33240f;stroke:#f59e0b} .k-band{fill:#1b1e24;stroke:#2f3540} .e-def{stroke:#9aa3ad} .h-def{fill:#9aa3ad} .c-def{fill:#9aa3ad} .e-data{stroke:#f59e0b} .h-data{fill:#f59e0b} .c-data{fill:#f59e0b} .e-mq{stroke:#b794f6} .h-mq{fill:#b794f6} .c-mq{fill:#b794f6} .e-sig{stroke:#fb923c} .h-sig{fill:#fb923c} .c-sig{fill:#fb923c} .e-sem{stroke:#7cb3f0} .h-sem{fill:#7cb3f0} .c-sem{fill:#7cb3f0} .e-net{stroke:#4fd1c5} .h-net{fill:#4fd1c5} .c-net{fill:#4fd1c5} .e-ok{stroke:#56d364} .h-ok{fill:#56d364} .c-ok{fill:#56d364} .e-bad{stroke:#f87171} .h-bad{fill:#f87171} .c-bad{fill:#f87171}
+}
+</style>
+<defs><marker id="a-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-def" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-data" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-mq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-mq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sig" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sem" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-net" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-net" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-ok" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-bad" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" x="0" y="0" width="960" height="470" rx="12"/>
+<rect class="k-band" x="15" y="15" width="455" height="440" rx="12"/>
+<rect class="k-band" x="490" y="15" width="455" height="440" rx="12"/>
+<text class="h1 c-bad" x="242" y="42" text-anchor="middle">bez synchronizacji (unsafe)</text>
+<text class="h1 c-ok" x="717" y="42" text-anchor="middle">z semaforem (safe)</text>
+<text class="t" x="45" y="74" text-anchor="middle">czas</text>
+<text class="t" x="165" y="74" text-anchor="middle">proces A</text>
+<text class="t" x="305" y="74" text-anchor="middle">proces B</text>
+<text class="t" x="420" y="74" text-anchor="middle">licznik</text>
+<text class="t" x="640" y="74" text-anchor="middle">proces A</text>
+<text class="t" x="790" y="74" text-anchor="middle">proces B</text>
+<text class="t" x="905" y="74" text-anchor="middle">licznik</text>
+<text class="s" x="45" y="116" text-anchor="middle">t1</text>
+<rect class="k-proc" x="103" y="95" width="124" height="32" rx="8"/>
+<text class="t" x="165.0" y="115.5" text-anchor="middle">odczyt → 5</text>
+<text class="t m" x="420" y="116" text-anchor="middle">5</text>
+<text class="s" x="45" y="171" text-anchor="middle">t2</text>
+<rect class="k-net" x="243" y="150" width="124" height="32" rx="8"/>
+<text class="t" x="305.0" y="170.5" text-anchor="middle">odczyt → 5</text>
+<text class="t m" x="420" y="171" text-anchor="middle">5</text>
+<text class="s" x="45" y="226" text-anchor="middle">t3</text>
+<rect class="k-proc" x="103" y="205" width="124" height="32" rx="8"/>
+<text class="t" x="165.0" y="225.5" text-anchor="middle">zapis 5+1 = 6</text>
+<text class="t m" x="420" y="226" text-anchor="middle">6</text>
+<text class="s" x="45" y="281" text-anchor="middle">t4</text>
+<rect class="k-net" x="243" y="260" width="124" height="32" rx="8"/>
+<text class="t" x="305.0" y="280.5" text-anchor="middle">zapis 5+1 = 6</text>
+<text class="t m c-bad" x="420" y="281" text-anchor="middle">6</text>
+<rect class="k-bad" x="40" y="365" width="410" height="60" rx="8"/>
+<text class="t" x="245.0" y="392.0" text-anchor="middle">wynik: 6 zamiast 7</text>
+<text class="s" x="245.0" y="409.0" text-anchor="middle">B nadpisał zapis A – zgubiona aktualizacja</text>
+<rect class="k-proc" x="572" y="92" width="136" height="28" rx="8"/>
+<text class="t" x="640.0" y="110.5" text-anchor="middle">sem_wait → wchodzi</text>
+<text class="t m" x="905" y="111" text-anchor="middle">5</text>
+<rect class="k-proc" x="572" y="130" width="136" height="28" rx="8"/>
+<text class="t" x="640.0" y="148.5" text-anchor="middle">odczyt → 5</text>
+<rect class="k-proc" x="572" y="168" width="136" height="28" rx="8"/>
+<text class="t" x="640.0" y="186.5" text-anchor="middle">zapis 6</text>
+<text class="t m" x="905" y="187" text-anchor="middle">6</text>
+<rect class="k-proc" x="572" y="206" width="136" height="28" rx="8"/>
+<text class="t" x="640.0" y="224.5" text-anchor="middle">sem_post</text>
+<rect class="k-net" x="722" y="244" width="136" height="28" rx="8"/>
+<text class="t" x="790.0" y="262.5" text-anchor="middle">odczyt → 6</text>
+<rect class="k-net" x="722" y="282" width="136" height="28" rx="8"/>
+<text class="t" x="790.0" y="300.5" text-anchor="middle">zapis 7</text>
+<text class="t m c-ok" x="905" y="301" text-anchor="middle">7</text>
+<rect class="k-net" x="722" y="320" width="136" height="28" rx="8"/>
+<text class="t" x="790.0" y="338.5" text-anchor="middle">sem_post</text>
+<rect class="k-ext" x="722" y="130" width="136" height="28" rx="8"/>
+<text class="t" x="790.0" y="148.5" text-anchor="middle">sem_wait → śpi</text>
+<path class="e e-def dash" d="M790,158 L790,206"/>
+<rect class="k-net" x="722" y="206" width="136" height="28" rx="8"/>
+<text class="t" x="790.0" y="224.5" text-anchor="middle">budzi się</text>
+<path class="e e-ok" d="M568,92 L562,92 L562,234 L568,234"/>
+<path class="e e-ok" d="M862,206 L868,206 L868,320 L862,320"/>
+<rect class="k-ok" x="505" y="365" width="425" height="60" rx="8"/>
+<text class="t" x="717.5" y="392.0" text-anchor="middle">wynik: 7 – poprawnie</text>
+<text class="s" x="717.5" y="409.0" text-anchor="middle">sekcje krytyczne wykonują się po kolei</text>
+</svg>

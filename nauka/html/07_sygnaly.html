@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
   </nav>
   <main>
     <article>
@@ -65,7 +65,7 @@ akcję domyślną, zignorować sygnał (<code>SIG_IGN</code>) albo obsłużyć g
 </tbody>
 </table></div>
 <p>W handlerze wolno robić bardzo mało (np. nie <code>printf</code>). Najbezpieczniej: <strong>ustawić flagę</strong>.</p>
-<h2 id="w-projekcie-srccommonc147">W projekcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L147">src/common.c:147</a></h2>
+<h2 id="w-projekcie-srccommonc147">W projekcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L147">src/common.c:147</a></h2>
 <div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">on_signal</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">sig</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">sig</span><span class="p">;</span>
@@ -96,7 +96,7 @@ akcję domyślną, zignorować sygnał (<code>SIG_IGN</code>) albo obsłużyć g
 </ul>
 <p><strong>Dlaczego flaga, a nie natychmiastowe zakończenie?</strong> Proces kończy bieżący obieg pętli (nie ginie
 w środku sekcji krytycznej, trzymając semafor) i ustawia <strong>stan bezpieczny</strong>, np. P2 –
-<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p2_grid.c#L52">src/p2_grid.c:52</a>:</p>
+<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p2_grid.c#L52">src/p2_grid.c:52</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">lock_state</span><span class="p">();</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">gcb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">unlock_state</span><span class="p">();</span><span class="w">     </span><span class="cm">/* stan bezpieczny */</span>
 </code></pre></div>
 
@@ -113,21 +113,22 @@ w środku sekcji krytycznej, trzymając semafor) i ustawia <strong>stan bezpiecz
 <tr>
 <td>P8 → nadzorca</td>
 <td><code>shutdown</code></td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L179">src/p8_admin.c:179</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L179">src/p8_admin.c:179</a></td>
 </tr>
 <tr>
 <td>P8 → proces</td>
 <td><code>restart &lt;proces&gt;</code></td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L125">src/p8_admin.c:125</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L125">src/p8_admin.c:125</a></td>
 </tr>
 <tr>
 <td>nadzorca → dzieci</td>
 <td>zamykanie systemu</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/supervisor.c#L126">src/supervisor.c:126</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/supervisor.c#L126">src/supervisor.c:126</a></td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="sciezka-shutdown">Ścieżka <code>shutdown</code></h2>
+<figure><a href="diagrams/shutdown.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/shutdown.svg" alt="Ścieżka shutdown: pvctl → P8 → SIGTERM do nadzorcy → SIGTERM do dzieci → stany bezpieczne → wait i sprzątanie IPC" loading="lazy"></a><figcaption>Ścieżka shutdown: pvctl → P8 → SIGTERM do nadzorcy → SIGTERM do dzieci → stany bezpieczne → wait i sprzątanie IPC</figcaption></figure>
 <ol>
 <li><code>pvctl shutdown</code> → P8 → <code>kill(nadzorca, SIGTERM)</code>.</li>
 <li>Nadzorca: handler ustawia <code>stop_flag</code>, <code>sleep(1)</code> zostaje przerwany, pętla się kończy.</li>

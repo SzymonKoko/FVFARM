@@ -12,6 +12,7 @@ Semafor = licznik ≥ 0 z dwiema **niepodzielnymi** operacjami:
 | `sem_timedwait(s, t)` | czeka najwyżej do chwili `t` |
 
 Zastosowania:
+
 - **binarny** (start 1) – mutex, chroni sekcję krytyczną,
 - **zliczający** (start N) – liczy zasoby (wolne miejsca w buforze),
 - **sygnalizacyjny** (start 0) – jeden proces czeka, drugi go budzi.
@@ -92,6 +93,8 @@ void wait_for_data(int id)
 Sterownik nie sprawdza w kółko „czy coś się zmieniło” (to marnowałoby procesor), tylko śpi na
 semaforze. P1 po każdym pomiarze robi `sem_post` i go budzi. `sem_trywait` w pętli zeruje licznik –
 po kilku pomiarach wystarczy obudzić się raz.
+
+![Semafory sygnalizacyjne: P1 robi sem_post, każdy sterownik śpi w sem_wait na swoim semaforze](diagrams/semafory_notify.svg)
 
 ## Semafor a mutex
 

@@ -7,6 +7,7 @@ gotowy, wykonywany, **oczekujący** (np. w `sem_wait`), **zombie** (zakończony,
 kodu wyjścia przez rodzica). W `ps`: `R`, `S`, `Z`.
 
 **`fork()`** tworzy kopię procesu i zwraca:
+
 - w rodzicu: PID dziecka,
 - w dziecku: 0,
 - przy błędzie: −1.
@@ -15,6 +16,8 @@ Dziecko dostaje kopię pamięci rodzica, ale pamięć zmapowana z `MAP_SHARED` (
 jest **wspólna** – dlatego nadzorca tworzy ją przed `fork()`.
 
 **`waitpid()`** odbiera kod wyjścia zakończonego dziecka. Bez tego dziecko zostaje **zombie**.
+
+![Cykl życia procesu w projekcie: fork → praca → zombie → waitpid → restart (maks. 5 razy)](diagrams/fork_waitpid.svg)
 
 ## W projekcie
 

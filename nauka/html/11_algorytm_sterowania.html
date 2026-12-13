@@ -30,13 +30,13 @@
       <li><a href="11_algorytm_sterowania.html" aria-current="page">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
   </nav>
   <main>
     <article>
 <h1 id="11-algorytm-sterowania">11. Algorytm sterowania</h1>
 <h2 id="trzy-techniki">Trzy techniki</h2>
-<h3 id="automat-stanow-falownik-srcp3_inverterc47">Automat stanów – falownik, <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p3_inverter.c#L47">src/p3_inverter.c:47</a></h3>
+<h3 id="automat-stanow-falownik-srcp3_inverterc47">Automat stanów – falownik, <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p3_inverter.c#L47">src/p3_inverter.c:47</a></h3>
 <div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">fault</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">valid</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">vdc</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">VDC_MAX</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">idc</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">IDC_MAX</span><span class="p">);</span>
 
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fault</span><span class="p">)</span><span class="w">                                    </span><span class="n">nst</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">INV_FAULT</span><span class="p">;</span>
@@ -49,15 +49,8 @@
 </code></pre></div>
 
 <p>Kolejność warunków = priorytet: najpierw awaria i bezpieczeństwo, na końcu normalna praca.</p>
-<div class="code"><pre><span></span><code> FAULT ──ack (przyczyna ustąpiła)──▶ STANDBY ◀── gcb=0 / noc / vdc&lt;150
-   ▲                                    │ ▲
-   │ vdc&gt;900 / idc&gt;14                   ▼ │
-   └──────────────── MPPT ◀──▶ LIMITED (limit&lt;100 lub tinv&gt;70)
-                       │
-                       └──▶ OFF (serwis / shutdown / tinv&gt;80)
-</code></pre></div>
-
-<h3 id="histereza-wentylator-srcp5_thermalc24">Histereza – wentylator, <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p5_thermal.c#L24">src/p5_thermal.c:24</a></h3>
+<figure><a href="diagrams/falownik_automat.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/falownik_automat.svg" alt="Automat stanów falownika. Z STANDBY falownik może też przejść od razu do LIMITED, jeśli limit &lt; 100." loading="lazy"></a><figcaption>Automat stanów falownika. Z STANDBY falownik może też przejść od razu do LIMITED, jeśli limit &lt; 100.</figcaption></figure>
+<h3 id="histereza-wentylator-srcp5_thermalc24">Histereza – wentylator, <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p5_thermal.c#L24">src/p5_thermal.c:24</a></h3>
 <div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">new_fan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fan</span><span class="p">;</span><span class="w">                     </span><span class="cm">/* histereza: między 35 a 40 bez zmian */</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tinv</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">FAN_ON_T</span><span class="p">)</span><span class="w">  </span><span class="n">new_fan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tinv</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">FAN_OFF_T</span><span class="p">)</span><span class="w"> </span><span class="n">new_fan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
@@ -65,7 +58,8 @@
 
 <p>Bez histerezy przy ~40 °C wentylator przełączałby się kilka razy na sekundę.
 To samo dla wiatru: STOW &gt; 18 m/s, powrót &lt; 12 m/s.</p>
-<h3 id="timer-przez-n-sekund-srccommonc203">Timer „przez N sekund” – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L203">src/common.c:203</a></h3>
+<figure><a href="diagrams/histereza.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/histereza.svg" alt="Histereza wentylatora: włącza się powyżej 40 °C, wyłącza poniżej 35 °C, a pomiędzy zostaje w poprzednim stanie" loading="lazy"></a><figcaption>Histereza wentylatora: włącza się powyżej 40 °C, wyłącza poniżej 35 °C, a pomiędzy zostaje w poprzednim stanie</figcaption></figure>
+<h3 id="timer-przez-n-sekund-srccommonc203">Timer „przez N sekund” – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L203">src/common.c:203</a></h3>
 <div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">held_for</span><span class="p">(</span><span class="n">hold_t</span><span class="w"> </span><span class="o">*</span><span class="n">h</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">condition</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">seconds</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">condition</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">                 </span><span class="cm">/* warunek przerwany - liczymy od nowa */</span>
@@ -94,39 +88,39 @@ przerwanie warunku zeruje odliczanie – chmura nie przełączy farmy w tryb noc
 <tbody>
 <tr>
 <td>dzień / noc</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p4_tracker.c#L28">src/p4_tracker.c:28</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p4_tracker.c#L28">src/p4_tracker.c:28</a></td>
 </tr>
 <tr>
 <td>wiatr &gt; 18 → STOW, &lt; 12 przez 600 s → powrót</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p4_tracker.c#L38">src/p4_tracker.c:38</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p4_tracker.c#L38">src/p4_tracker.c:38</a></td>
 </tr>
 <tr>
 <td>sieć WARN / CRIT, 60 s normy → GCB</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p2_grid.c#L28">src/p2_grid.c:28</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p2_grid.c#L28">src/p2_grid.c:28</a></td>
 </tr>
 <tr>
 <td>falowniki: FAULT, ack, OFF, STANDBY, LIMITED</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p3_inverter.c#L41">src/p3_inverter.c:41</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p3_inverter.c#L41">src/p3_inverter.c:41</a></td>
 </tr>
 <tr>
 <td>wentylacja, 70 / 80 °C, tmod &gt; 85</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p5_thermal.c#L24">src/p5_thermal.c:24</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p5_thermal.c#L24">src/p5_thermal.c:24</a></td>
 </tr>
 <tr>
 <td>licznik energii</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p6_energy.c#L24">src/p6_energy.c:24</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p6_energy.c#L24">src/p6_energy.c:24</a></td>
 </tr>
 <tr>
 <td>poziom alarmu</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p7_alarm.c#L37">src/p7_alarm.c:37</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p7_alarm.c#L37">src/p7_alarm.c:37</a></td>
 </tr>
 <tr>
 <td>limit, serwis, ack, shutdown</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L162">src/p8_admin.c:162</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L162">src/p8_admin.c:162</a></td>
 </tr>
 </tbody>
 </table></div>
-<h2 id="licznik-energii-srcp6_energyc24">Licznik energii – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p6_energy.c#L24">src/p6_energy.c:24</a></h2>
+<h2 id="licznik-energii-srcp6_energyc24">Licznik energii – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p6_energy.c#L24">src/p6_energy.c:24</a></h2>
 <div class="code"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stop_flag</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
 <span class="w">    </span><span class="n">lock_state</span><span class="p">();</span>
@@ -137,7 +131,7 @@ przerwanie warunku zeruje odliczanie – chmura nie przełączy farmy w tryb noc
 </code></pre></div>
 
 <p>Wartość tylko rośnie, zapis do pliku co 30 s i przy zamknięciu.</p>
-<h2 id="alarm-srcp7_alarmc37">Alarm – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p7_alarm.c#L37">src/p7_alarm.c:37</a></h2>
+<h2 id="alarm-srcp7_alarmc37">Alarm – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p7_alarm.c#L37">src/p7_alarm.c:37</a></h2>
 <div class="code"><pre><span></span><code><span class="n">alarm_t</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">cond</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">C_CRIT_MASK</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">ALARM_CRIT</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="n">cond</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">ALARM_WARN</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ALARM_NONE</span><span class="p">);</span>
 </code></pre></div>
 

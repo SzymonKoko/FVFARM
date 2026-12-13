@@ -27,6 +27,8 @@ Dlatego pomiary trzymamy w pamięci dzielonej, a zdarzenia i polecenia przesyła
 
 ### `/pv_events` – zdarzenia do P7
 
+![Kolejka /pv_events: wiele procesów wysyła zdarzenia, P7 odbiera najpierw te o najwyższym priorytecie](diagrams/kolejka_zdarzen.svg)
+
 Tworzenie – [src/common.c:69](../src/common.c#L69):
 
 ```c
@@ -62,10 +64,7 @@ Z limitem 0,5 s, żeby P7 regularnie przeliczał poziom alarmu, nawet gdy nie ma
 
 ### `/pv_cmd` + `/pv_reply_<pid>` – operator
 
-```
-pvctl (pid 1234) ── {client=1234, "status"} ──▶ /pv_cmd ──▶ P8 admin
-pvctl            ◀── {ok, tekst} ── /pv_reply_1234 ◀──────── P8 admin
-```
+![Wspólna kolejka poleceń /pv_cmd i osobna kolejka odpowiedzi dla każdego klienta pvctl](diagrams/kolejka_polecen.svg)
 
 Klient tworzy własną kolejkę odpowiedzi z PID w nazwie – [tools/pvctl.c:22](../tools/pvctl.c#L22):
 

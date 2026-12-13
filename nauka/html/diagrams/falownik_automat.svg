@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="450" viewBox="0 0 920 450" role="img" aria-label="Automat stanów falownika (P3)">
+<title>Automat stanów falownika (P3)</title>
+<style>
+.bg{fill:#ffffff}
+rect,polygon{stroke-width:1.5}
+.k-ext,.k-band{stroke-dasharray:5 4}
+.t{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.s{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#5b6470}
+.m{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:13px}
+.sm{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:11.5px}
+.h1{font:700 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.lbl{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#374151;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.e{fill:none;stroke-width:1.6}
+.dash{stroke-dasharray:6 4}
+.life{stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:4 4}
+.axis{stroke:#4b5563;stroke-width:1.4;fill:none}
+.k-proc{fill:#eaf2fb;stroke:#1d5fa8} .k-sup{fill:#eeeefc;stroke:#4338ca} .k-ipc{fill:#fdf3e3;stroke:#b45309} .k-ext{fill:#f3f1ec;stroke:#6b7280} .k-net{fill:#e7f5f3;stroke:#0f766e} .k-ok{fill:#e9f6ec;stroke:#1a7f37} .k-bad{fill:#fdecec;stroke:#b42318} .k-state{fill:#ffffff;stroke:#374151} .k-cellf{fill:#fbd9a5;stroke:#b45309} .k-m2{fill:#fde2e2;stroke:#b42318} .k-m1{fill:#fdf0d5;stroke:#b45309} .k-band{fill:#f7f6f2;stroke:#d6d2c8} .e-def{stroke:#4b5563} .h-def{fill:#4b5563} .c-def{fill:#4b5563} .e-data{stroke:#b45309} .h-data{fill:#b45309} .c-data{fill:#b45309} .e-mq{stroke:#7c3aed} .h-mq{fill:#7c3aed} .c-mq{fill:#7c3aed} .e-sig{stroke:#c2410c} .h-sig{fill:#c2410c} .c-sig{fill:#c2410c} .e-sem{stroke:#1d5fa8} .h-sem{fill:#1d5fa8} .c-sem{fill:#1d5fa8} .e-net{stroke:#0f766e} .h-net{fill:#0f766e} .c-net{fill:#0f766e} .e-ok{stroke:#1a7f37} .h-ok{fill:#1a7f37} .c-ok{fill:#1a7f37} .e-bad{stroke:#b42318} .h-bad{fill:#b42318} .c-bad{fill:#b42318}
+@media (prefers-color-scheme: dark) {
+.bg{fill:#171a1f}
+.t,.h1{fill:#e6e6e3}
+.s{fill:#9aa3ad}
+.lbl{fill:#c9d1d9;stroke:#171a1f}
+.axis{stroke:#9aa3ad}
+.k-proc{fill:#13263b;stroke:#7cb3f0} .k-sup{fill:#1d1c3d;stroke:#a5a3f5} .k-ipc{fill:#33240f;stroke:#f59e0b} .k-ext{fill:#1f2329;stroke:#9aa3ad} .k-net{fill:#0f2a27;stroke:#4fd1c5} .k-ok{fill:#12291b;stroke:#56d364} .k-bad{fill:#3a1616;stroke:#f87171} .k-state{fill:#171a1f;stroke:#c9d1d9} .k-cellf{fill:#5a3b0c;stroke:#f59e0b} .k-m2{fill:#3a1616;stroke:#f87171} .k-m1{fill:#33240f;stroke:#f59e0b} .k-band{fill:#1b1e24;stroke:#2f3540} .e-def{stroke:#9aa3ad} .h-def{fill:#9aa3ad} .c-def{fill:#9aa3ad} .e-data{stroke:#f59e0b} .h-data{fill:#f59e0b} .c-data{fill:#f59e0b} .e-mq{stroke:#b794f6} .h-mq{fill:#b794f6} .c-mq{fill:#b794f6} .e-sig{stroke:#fb923c} .h-sig{fill:#fb923c} .c-sig{fill:#fb923c} .e-sem{stroke:#7cb3f0} .h-sem{fill:#7cb3f0} .c-sem{fill:#7cb3f0} .e-net{stroke:#4fd1c5} .h-net{fill:#4fd1c5} .c-net{fill:#4fd1c5} .e-ok{stroke:#56d364} .h-ok{fill:#56d364} .c-ok{fill:#56d364} .e-bad{stroke:#f87171} .h-bad{fill:#f87171} .c-bad{fill:#f87171}
+}
+</style>
+<defs><marker id="a-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-def" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-data" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-mq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-mq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sig" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sem" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-net" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-net" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-ok" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-bad" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" x="0" y="0" width="920" height="450" rx="12"/>
+<rect class="k-bad" x="380" y="22" width="160" height="52" rx="26"/>
+<text class="t" x="460.0" y="45.0" text-anchor="middle">FAULT</text>
+<text class="s" x="460.0" y="62.0" text-anchor="middle">awaria</text>
+<rect class="k-state" x="40" y="186" width="170" height="56" rx="28"/>
+<text class="t" x="125.0" y="211.0" text-anchor="middle">STANDBY</text>
+<text class="s" x="125.0" y="228.0" text-anchor="middle">gotowy, bez mocy</text>
+<rect class="k-ok" x="380" y="186" width="160" height="56" rx="28"/>
+<text class="t" x="460.0" y="211.0" text-anchor="middle">MPPT</text>
+<text class="s" x="460.0" y="228.0" text-anchor="middle">pełna moc</text>
+<rect class="k-ipc" x="710" y="186" width="170" height="56" rx="28"/>
+<text class="t" x="795.0" y="211.0" text-anchor="middle">LIMITED</text>
+<text class="s" x="795.0" y="228.0" text-anchor="middle">moc = limit %</text>
+<rect class="k-ext" x="380" y="372" width="160" height="52" rx="26"/>
+<text class="t" x="460.0" y="395.0" text-anchor="middle">OFF</text>
+<text class="s" x="460.0" y="412.0" text-anchor="middle">wyłączony</text>
+<path class="e e-ok" d="M210,205 L380,205" marker-end="url(#a-ok)"/>
+<text class="lbl" x="295" y="197" text-anchor="middle">GCB=1, dzień, Vdc ≥ 150</text>
+<path class="e e-def" d="M380,228 L210,228" marker-end="url(#a-def)"/>
+<text class="lbl" x="295" y="246" text-anchor="middle">GCB=0 / noc / Vdc &lt; 150</text>
+<path class="e e-def" d="M540,205 L710,205" marker-end="url(#a-def)"/>
+<text class="lbl" x="625" y="197" text-anchor="middle">limit &lt; 100</text>
+<path class="e e-def" d="M710,228 L540,228" marker-end="url(#a-def)"/>
+<text class="lbl" x="625" y="246" text-anchor="middle">limit = 100</text>
+<path class="e e-bad" d="M460,186 L460,74" marker-end="url(#a-bad)"/>
+<text class="lbl" x="470" y="136" text-anchor="start">Vdc &gt; 900 lub Idc &gt; 14 A</text>
+<path class="e e-bad" d="M90,186 L90,40 L380,40" marker-end="url(#a-bad)"/>
+<path class="e e-bad" d="M795,186 L795,40 L540,40" marker-end="url(#a-bad)"/>
+<path class="e e-ok" d="M380,62 L150,62 L150,186" marker-end="url(#a-ok)"/>
+<text class="lbl" x="265" y="56" text-anchor="middle">ack i przyczyna ustąpiła</text>
+<path class="e e-def" d="M460,242 L460,372" marker-end="url(#a-def)"/>
+<text class="lbl" x="470" y="300" text-anchor="start">serwis / shutdown</text>
+<text class="lbl" x="470" y="315" text-anchor="start">/ Tinv &gt; 80 °C</text>
+<path class="e e-def" d="M125,242 L125,390 L380,390" marker-end="url(#a-def)"/>
+<path class="e e-def" d="M795,242 L795,390 L540,390" marker-end="url(#a-def)"/>
+<path class="e e-ok" d="M380,412 L100,412 L100,242" marker-end="url(#a-ok)"/>
+<text class="lbl" x="240" y="432" text-anchor="middle">tryb RUN i Tinv ≤ 80 °C</text>
+</svg>

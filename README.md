@@ -17,7 +17,9 @@ komunikujących się mechanizmami **POSIX IPC**. Kryptografia z gotowych bibliot
 | logowanie: `crypt()` + `openssl passwd -6` | [src/p8_admin.c](src/p8_admin.c) |
 
 Materiały do nauki: **[nauka/](nauka/README.md)**, także jako strony HTML: otwórz `nauka/html/index.html`
-w przeglądarce. Po zmianie plików `.md` przebuduj je (Python-Markdown + Pygments przez `uv`):
+w przeglądarce. Schematy blokowe (SVG w `nauka/diagrams/`) rysuje skrypt `scripts/build_diagrams.py`
+w czystym Pythonie. Po zmianie plików `.md` lub schematów przebuduj wszystko (Python-Markdown +
+Pygments przez `uv`):
 
 ```bash
 uv run --no-project --with markdown --with pygments python scripts/build_html.py

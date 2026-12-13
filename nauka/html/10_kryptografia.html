@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
   </nav>
   <main>
     <article>
@@ -76,6 +76,7 @@
   można by zgadywać podpis bajt po bajcie. <code>CRYPTO_memcmp</code> zawsze porównuje wszystko.</li>
 </ul>
 <h2 id="1-logowanie-administratora">1. Logowanie administratora</h2>
+<figure><a href="diagrams/haslo.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/haslo.svg" alt="Hasło: openssl passwd -6 zapisuje hash z solą, przy logowaniu crypt() liczy hash ponownie z tą samą solą" loading="lazy"></a><figcaption>Hasło: openssl passwd -6 zapisuje hash z solą, przy logowaniu crypt() liczy hash ponownie z tą samą solą</figcaption></figure>
 <p>Tworzenie konta (<code>make setup</code>):</p>
 <div class="code"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s2">"admin:</span><span class="k">$(</span>openssl<span class="w"> </span>passwd<span class="w"> </span>-6<span class="w"> </span><span class="s1">'tajne_haslo'</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span>&gt;<span class="w"> </span>pvfarm.cred
 </code></pre></div>
@@ -84,7 +85,7 @@
 <div class="code"><pre><span></span><code>admin:$6$Zt2iN0k1ydvBEQJm$9n1Hq...dlugi_hash...
 </code></pre></div>
 
-<p>Sprawdzanie w P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L43">src/p8_admin.c:43</a>:</p>
+<p>Sprawdzanie w P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L43">src/p8_admin.c:43</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">check_password</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">user</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">pass</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="p">...</span>
@@ -99,18 +100,21 @@
 <p><code>crypt(hasło, zapisany_hash)</code> odczytuje z zapisanego hasha algorytm (<code>$6$</code>) i sól, liczy hash
 podanego hasła tą samą metodą. Jeśli wynik jest identyczny, hasło jest poprawne. Hasło nigdzie nie
 jest zapisane.</p>
-<p>Dodatkowo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L133">src/p8_admin.c:133</a>:
-- bez zalogowania P8 odrzuca polecenia („najpierw: login”),
-- błędne hasło → zdarzenie WARN w dzienniku i <code>sleep(1)</code> (utrudnia zgadywanie),
-- komunikat „błędny login <strong>lub</strong> hasło” nie zdradza, czy użytkownik istnieje,
-- <code>pvctl</code> czyta hasło funkcją <code>getpass()</code> – bez wyświetlania na ekranie (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/tools/pvctl.c#L43">tools/pvctl.c:43</a>).</p>
+<p>Dodatkowo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L133">src/p8_admin.c:133</a>:</p>
+<ul>
+<li>bez zalogowania P8 odrzuca polecenia („najpierw: login”),</li>
+<li>błędne hasło → zdarzenie WARN w dzienniku i <code>sleep(1)</code> (utrudnia zgadywanie),</li>
+<li>komunikat „błędny login <strong>lub</strong> hasło” nie zdradza, czy użytkownik istnieje,</li>
+<li><code>pvctl</code> czyta hasło funkcją <code>getpass()</code> – bez wyświetlania na ekranie (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/tools/pvctl.c#L43">tools/pvctl.c:43</a>).</li>
+</ul>
 <h2 id="2-podpis-pakietow-udp-hmac-sha256-z-openssl">2. Podpis pakietów UDP – HMAC-SHA256 z OpenSSL</h2>
-<p>Nadawca (<code>pvsim</code>) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/tools/pvsim.c#L133">tools/pvsim.c:133</a>:</p>
+<figure><a href="diagrams/hmac.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/hmac.svg" alt="HMAC: nadawca podpisuje dane kluczem, odbiorca liczy podpis jeszcze raz i porównuje w stałym czasie" loading="lazy"></a><figcaption>HMAC: nadawca podpisuje dane kluczem, odbiorca liczy podpis jeszcze raz i porównuje w stałym czasie</figcaption></figure>
+<p>Nadawca (<code>pvsim</code>) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/tools/pvsim.c#L133">tools/pvsim.c:133</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">HMAC</span><span class="p">(</span><span class="n">EVP_sha256</span><span class="p">(),</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span>
 <span class="w">     </span><span class="n">offsetof</span><span class="p">(</span><span class="n">udp_packet_t</span><span class="p">,</span><span class="w"> </span><span class="n">mac</span><span class="p">),</span><span class="w"> </span><span class="n">pkt</span><span class="p">.</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">);</span>
 </code></pre></div>
 
-<p>Odbiorca (P9) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p9_netgw.c#L47">src/p9_netgw.c:47</a>:</p>
+<p>Odbiorca (P9) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p9_netgw.c#L47">src/p9_netgw.c:47</a>:</p>
 <div class="code"><pre><span></span><code><span class="cm">/* weryfikacja podpisu HMAC-SHA256 (OpenSSL) */</span>
 <span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">mac</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
 <span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">mac_len</span><span class="p">;</span>

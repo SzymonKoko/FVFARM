@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" role="img" aria-label="Kolejka zdarzeń /pv_events z priorytetami">
+<title>Kolejka zdarzeń /pv_events z priorytetami</title>
+<style>
+.bg{fill:#ffffff}
+rect,polygon{stroke-width:1.5}
+.k-ext,.k-band{stroke-dasharray:5 4}
+.t{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.s{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#5b6470}
+.m{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:13px}
+.sm{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;font-size:11.5px}
+.h1{font:700 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#1f2328}
+.lbl{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#374151;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}
+.e{fill:none;stroke-width:1.6}
+.dash{stroke-dasharray:6 4}
+.life{stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:4 4}
+.axis{stroke:#4b5563;stroke-width:1.4;fill:none}
+.k-proc{fill:#eaf2fb;stroke:#1d5fa8} .k-sup{fill:#eeeefc;stroke:#4338ca} .k-ipc{fill:#fdf3e3;stroke:#b45309} .k-ext{fill:#f3f1ec;stroke:#6b7280} .k-net{fill:#e7f5f3;stroke:#0f766e} .k-ok{fill:#e9f6ec;stroke:#1a7f37} .k-bad{fill:#fdecec;stroke:#b42318} .k-state{fill:#ffffff;stroke:#374151} .k-cellf{fill:#fbd9a5;stroke:#b45309} .k-m2{fill:#fde2e2;stroke:#b42318} .k-m1{fill:#fdf0d5;stroke:#b45309} .k-band{fill:#f7f6f2;stroke:#d6d2c8} .e-def{stroke:#4b5563} .h-def{fill:#4b5563} .c-def{fill:#4b5563} .e-data{stroke:#b45309} .h-data{fill:#b45309} .c-data{fill:#b45309} .e-mq{stroke:#7c3aed} .h-mq{fill:#7c3aed} .c-mq{fill:#7c3aed} .e-sig{stroke:#c2410c} .h-sig{fill:#c2410c} .c-sig{fill:#c2410c} .e-sem{stroke:#1d5fa8} .h-sem{fill:#1d5fa8} .c-sem{fill:#1d5fa8} .e-net{stroke:#0f766e} .h-net{fill:#0f766e} .c-net{fill:#0f766e} .e-ok{stroke:#1a7f37} .h-ok{fill:#1a7f37} .c-ok{fill:#1a7f37} .e-bad{stroke:#b42318} .h-bad{fill:#b42318} .c-bad{fill:#b42318}
+@media (prefers-color-scheme: dark) {
+.bg{fill:#171a1f}
+.t,.h1{fill:#e6e6e3}
+.s{fill:#9aa3ad}
+.lbl{fill:#c9d1d9;stroke:#171a1f}
+.axis{stroke:#9aa3ad}
+.k-proc{fill:#13263b;stroke:#7cb3f0} .k-sup{fill:#1d1c3d;stroke:#a5a3f5} .k-ipc{fill:#33240f;stroke:#f59e0b} .k-ext{fill:#1f2329;stroke:#9aa3ad} .k-net{fill:#0f2a27;stroke:#4fd1c5} .k-ok{fill:#12291b;stroke:#56d364} .k-bad{fill:#3a1616;stroke:#f87171} .k-state{fill:#171a1f;stroke:#c9d1d9} .k-cellf{fill:#5a3b0c;stroke:#f59e0b} .k-m2{fill:#3a1616;stroke:#f87171} .k-m1{fill:#33240f;stroke:#f59e0b} .k-band{fill:#1b1e24;stroke:#2f3540} .e-def{stroke:#9aa3ad} .h-def{fill:#9aa3ad} .c-def{fill:#9aa3ad} .e-data{stroke:#f59e0b} .h-data{fill:#f59e0b} .c-data{fill:#f59e0b} .e-mq{stroke:#b794f6} .h-mq{fill:#b794f6} .c-mq{fill:#b794f6} .e-sig{stroke:#fb923c} .h-sig{fill:#fb923c} .c-sig{fill:#fb923c} .e-sem{stroke:#7cb3f0} .h-sem{fill:#7cb3f0} .c-sem{fill:#7cb3f0} .e-net{stroke:#4fd1c5} .h-net{fill:#4fd1c5} .c-net{fill:#4fd1c5} .e-ok{stroke:#56d364} .h-ok{fill:#56d364} .c-ok{fill:#56d364} .e-bad{stroke:#f87171} .h-bad{fill:#f87171} .c-bad{fill:#f87171}
+}
+</style>
+<defs><marker id="a-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-def" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-data" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-mq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-mq" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sig" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-sem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-sem" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-net" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-net" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-ok" d="M0,0 L10,5 L0,10 z"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="h-bad" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" x="0" y="0" width="900" height="250" rx="12"/>
+<rect class="k-proc" x="30" y="20" width="150" height="38" rx="8"/>
+<text class="t" x="105.0" y="43.5" text-anchor="middle">P2 grid</text>
+<path class="e e-mq" d="M180,39 L230,39"/>
+<rect class="k-proc" x="30" y="68" width="150" height="38" rx="8"/>
+<text class="t" x="105.0" y="91.5" text-anchor="middle">P3 inverter</text>
+<path class="e e-mq" d="M180,87 L230,87"/>
+<rect class="k-proc" x="30" y="116" width="150" height="38" rx="8"/>
+<text class="t" x="105.0" y="139.5" text-anchor="middle">P4 tracker</text>
+<path class="e e-mq" d="M180,135 L230,135"/>
+<rect class="k-proc" x="30" y="164" width="150" height="38" rx="8"/>
+<text class="t" x="105.0" y="187.5" text-anchor="middle">P5 thermal</text>
+<path class="e e-mq" d="M180,183 L230,183"/>
+<text class="s" x="105" y="222" text-anchor="middle">… oraz P1, P6, P8</text>
+<path class="e e-mq" d="M230,39 L230,183"/>
+<path class="e e-mq" d="M230,111 L300,111" marker-end="url(#a-mq)"/>
+<rect class="k-ipc" x="300" y="30" width="320" height="165" rx="10"/>
+<text class="t m" x="460" y="54" text-anchor="middle">/pv_events</text>
+<text class="s" x="460" y="70" text-anchor="middle">maks. 10 wiadomości · nadawcy z O_NONBLOCK</text>
+<rect class="k-m2" x="318" y="84" width="284" height="26" rx="5"/>
+<text class="t sm" x="460" y="102" text-anchor="middle">prio 2 · CRIT · sieć poza normą</text>
+<rect class="k-m1" x="318" y="118" width="284" height="26" rx="5"/>
+<text class="t sm" x="460" y="136" text-anchor="middle">prio 1 · WARN · wiatr → STOW</text>
+<rect class="k-state" x="318" y="152" width="284" height="26" rx="5"/>
+<text class="t sm" x="460" y="170" text-anchor="middle">prio 0 · INFO · falownik MPPT</text>
+<path class="e e-mq" d="M620,111 L700,111" marker-end="url(#a-mq)"/>
+<text class="lbl" x="660" y="131" text-anchor="middle">najpierw</text>
+<text class="lbl" x="660" y="146" text-anchor="middle">prio 2</text>
+<rect class="k-proc" x="700" y="83" width="175" height="56" rx="8"/>
+<text class="t" x="787.5" y="108.0" text-anchor="middle">P7 alarm</text>
+<text class="s" x="787.5" y="125.0" text-anchor="middle">mq_timedreceive (0,5 s)</text>
+<text class="s m" x="460" y="222" text-anchor="middle">mq_send(q, &amp;ev, sizeof ev, level) – priorytet = poziom alarmu</text>
+</svg>

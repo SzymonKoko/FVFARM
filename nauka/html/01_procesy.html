@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
   </nav>
   <main>
     <article>
@@ -39,15 +39,18 @@
 <p><strong>Proces</strong> = uruchomiony program z własną pamięcią i numerem PID. Stany procesu w jądrze:
 gotowy, wykonywany, <strong>oczekujący</strong> (np. w <code>sem_wait</code>), <strong>zombie</strong> (zakończony, czeka na odczyt
 kodu wyjścia przez rodzica). W <code>ps</code>: <code>R</code>, <code>S</code>, <code>Z</code>.</p>
-<p><strong><code>fork()</code></strong> tworzy kopię procesu i zwraca:
-- w rodzicu: PID dziecka,
-- w dziecku: 0,
-- przy błędzie: −1.</p>
+<p><strong><code>fork()</code></strong> tworzy kopię procesu i zwraca:</p>
+<ul>
+<li>w rodzicu: PID dziecka,</li>
+<li>w dziecku: 0,</li>
+<li>przy błędzie: −1.</li>
+</ul>
 <p>Dziecko dostaje kopię pamięci rodzica, ale pamięć zmapowana z <code>MAP_SHARED</code> (nasza pamięć dzielona)
 jest <strong>wspólna</strong> – dlatego nadzorca tworzy ją przed <code>fork()</code>.</p>
 <p><strong><code>waitpid()</code></strong> odbiera kod wyjścia zakończonego dziecka. Bez tego dziecko zostaje <strong>zombie</strong>.</p>
+<figure><a href="diagrams/fork_waitpid.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/fork_waitpid.svg" alt="Cykl życia procesu w projekcie: fork → praca → zombie → waitpid → restart (maks. 5 razy)" loading="lazy"></a><figcaption>Cykl życia procesu w projekcie: fork → praca → zombie → waitpid → restart (maks. 5 razy)</figcaption></figure>
 <h2 id="w-projekcie">W projekcie</h2>
-<h3 id="uruchomienie-procesu-srcsupervisorc32">Uruchomienie procesu – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/supervisor.c#L32">src/supervisor.c:32</a></h3>
+<h3 id="uruchomienie-procesu-srcsupervisorc32">Uruchomienie procesu – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/supervisor.c#L32">src/supervisor.c:32</a></h3>
 <div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">start_process</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">id</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="kt">pid_t</span><span class="w"> </span><span class="n">pid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fork</span><span class="p">();</span>
@@ -73,7 +76,7 @@ jest <strong>wspólna</strong> – dlatego nadzorca tworzy ją przed <code>fork(
 
 <p><code>FUNCS</code> to tablica funkcji (<code>run_sensors</code>, <code>run_grid</code>, …) – każde dziecko wykonuje swoją.
 Wszystko jest w jednym programie, więc nie potrzebujemy <code>exec()</code>.</p>
-<h3 id="tablica-procesow-includepvh109">Tablica procesów – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/include/pv.h#L109">include/pv.h:109</a></h3>
+<h3 id="tablica-procesow-includepvh109">Tablica procesów – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/include/pv.h#L109">include/pv.h:109</a></h3>
 <div class="code"><pre><span></span><code><span class="k">typedef</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">PS_NONE</span><span class="p">,</span><span class="w"> </span><span class="n">PS_RUNNING</span><span class="p">,</span><span class="w"> </span><span class="n">PS_EXITED</span><span class="p">,</span><span class="w"> </span><span class="n">PS_FAILED</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">proc_state_t</span><span class="p">;</span>
 
 <span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
@@ -91,7 +94,7 @@ P1  sensors   3898    RUNNING  0
 P5  thermal   4425    RUNNING  1
 </code></pre></div>
 
-<h3 id="odbieranie-zakonczonych-procesow-i-restart-srcsupervisorc55">Odbieranie zakończonych procesów i restart – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/supervisor.c#L55">src/supervisor.c:55</a></h3>
+<h3 id="odbieranie-zakonczonych-procesow-i-restart-srcsupervisorc55">Odbieranie zakończonych procesów i restart – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/supervisor.c#L55">src/supervisor.c:55</a></h3>
 <div class="code"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">((</span><span class="n">pid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">waitpid</span><span class="p">(</span><span class="mi">-1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">WNOHANG</span><span class="p">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="p">...</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">WIFSIGNALED</span><span class="p">(</span><span class="n">status</span><span class="p">))</span>
@@ -109,17 +112,17 @@ P5  thermal   4425    RUNNING  1
 <li>W pętli, bo naraz mogło zakończyć się kilka procesów.</li>
 <li>Limit 5 restartów – potem stan <code>PS_FAILED</code>.</li>
 </ul>
-<p>Pętla nadzorcy sprawdza to co sekundę – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/supervisor.c#L114">src/supervisor.c:114</a>:</p>
+<p>Pętla nadzorcy sprawdza to co sekundę – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/supervisor.c#L114">src/supervisor.c:114</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stop_flag</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
 <span class="w">    </span><span class="n">collect_children</span><span class="p">();</span>
 <span class="p">}</span>
 </code></pre></div>
 
-<h3 id="restart-na-polecenie-operatora-srcp8_adminc125">Restart na polecenie operatora – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L125">src/p8_admin.c:125</a></h3>
+<h3 id="restart-na-polecenie-operatora-srcp8_adminc125">Restart na polecenie operatora – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L125">src/p8_admin.c:125</a></h3>
 <p><code>restart thermal</code> → P8 wysyła <code>kill(pid, SIGTERM)</code> → P5 kończy pętlę, wyłącza wentylator, wychodzi →
 nadzorca w <code>waitpid</code> widzi koniec → <code>start_process()</code> → nowy PID, <code>RESTARTY = 1</code>.</p>
-<h3 id="zamkniecie-srcsupervisorc119">Zamknięcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/supervisor.c#L119">src/supervisor.c:119</a></h3>
+<h3 id="zamkniecie-srcsupervisorc119">Zamknięcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/supervisor.c#L119">src/supervisor.c:119</a></h3>
 <p><code>SIGTERM</code> do wszystkich dzieci, potem <code>while (wait(NULL) &gt; 0);</code> – czekamy na każde dziecko,
 na końcu <code>ipc_destroy()</code>.</p>
 <h2 id="pokaz">Pokaz</h2>

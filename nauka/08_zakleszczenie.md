@@ -6,6 +6,7 @@ Zakleszczenie – procesy czekają na siebie nawzajem i żaden nie może ruszyć
 A trzyma S1 i czeka na S2, B trzyma S2 i czeka na S1.
 
 **Warunki Coffmana** (muszą zajść wszystkie cztery):
+
 1. wzajemne wykluczanie – zasób ma naraz tylko jeden proces,
 2. trzymanie i oczekiwanie – proces trzyma zasób i czeka na następny,
 3. brak wywłaszczania – zasobu nie da się odebrać,
@@ -28,6 +29,8 @@ Konsument nie wejdzie po element (czeka na mutex), więc nikt nie zwolni miejsca
 
 U nas najpierw `empty`/`full` (nic nie trzymamy), dopiero potem krótki `mutex`, w którym nie ma
 żadnego czekania. Łamiemy warunek „trzymanie i oczekiwanie”.
+
+![Graf oczekiwania: zła kolejność semaforów tworzy cykl (zakleszczenie), kolejność z ring.c – nie](diagrams/zakleszczenie.svg)
 
 ### 2. Dwa zamki: `/pv_state` i `ring.mutex`
 
