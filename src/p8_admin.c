@@ -9,6 +9,7 @@
  * zapisanym w pliku CRED_FILE (wygenerowanym poleceniem: openssl passwd -6).
  */
 #include <crypt.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <mqueue.h>
 #include <stdarg.h>
@@ -59,6 +60,18 @@ static int check_password(const char *user, const char *pass)
     }
     fclose(f);
     return ok;
+}
+
+/* "limit N": cały argument musi być liczbą całkowitą 0..100 ("abc", "60x" -> błąd) */
+static int parse_limit(const char *s, int *out)
+{
+    char *end;
+    errno = 0;
+    long v = strtol(s, &end, 10);
+    if (end == s || *end != '\0' || errno != 0 || v < 0 || v > 100)
+        return 0;
+    *out = (int)v;
+    return 1;
 }
 
 static int is_logged(pid_t client)
@@ -133,6 +146,7 @@ static void cmd_restart(pid_t client, const char *name)
 static void handle(pv_cmd_t *c)
 {
     char cmd[32] = "", a1[64] = "", a2[64] = "";
+    int lim;
     sscanf(c->line, "%31s %63s %63s", cmd, a1, a2);
 
     if (strcmp(cmd, "login") == 0) {
@@ -159,10 +173,14 @@ static void handle(pv_cmd_t *c)
         cmd_status(c->client);
     } else if (strcmp(cmd, "ps") == 0) {
         cmd_ps(c->client);
-    } else if (strcmp(cmd, "limit") == 0 && atoi(a1) >= 0 && atoi(a1) <= 100 && a1[0]) {
-        lock_state(); shm->admin_limit = atoi(a1); unlock_state();
-        send_event(ALARM_NONE, "limit mocy %s %%", a1);
-        reply(c->client, 1, "limit mocy = %s %%", a1);
+    } else if (strcmp(cmd, "limit") == 0) {
+        if (!parse_limit(a1, &lim)) {
+            reply(c->client, 0, "użycie: limit <0..100>");
+            return;
+        }
+        lock_state(); shm->admin_limit = lim; unlock_state();
+        send_event(ALARM_NONE, "limit mocy %d %%", lim);
+        reply(c->client, 1, "limit mocy = %d %%", lim);
     } else if (strcmp(cmd, "maintenance") == 0 && (!strcmp(a1, "on") || !strcmp(a1, "off"))) {
         lock_state(); shm->mode = strcmp(a1, "on") == 0 ? MODE_MAINTENANCE : MODE_RUN; unlock_state();
         send_event(ALARM_NONE, "tryb serwisowy %s", a1);

@@ -4,8 +4,17 @@
  * Czujnik wysyła datagram UDP podpisany HMAC-SHA256 (OpenSSL) wspólnym kluczem
  * z pliku KEY_FILE. Bramka sprawdza podpis - pakiety podrobione lub zmienione
  * są odrzucane - i wkłada ramkę do bufora (drugi PRODUCENT obok pvsim).
+ *
+ * Ochrona przed POWTÓRZENIEM (replay): podpisany jest też znacznik czasu ts_us.
+ * Odrzucamy pakiet, którego ts_us
+ *   - nie jest większy od ostatnio przyjętego (kopia starego pakietu), albo
+ *   - różni się od zegara bramki o więcej niż UDP_MAX_AGE_US (pakiet stary -
+ *     chroni także po restarcie P9, gdy last_ts zaczyna się od zera).
+ * Zmiana ts_us przez napastnika psuje podpis HMAC.
  */
 #include <arpa/inet.h>
+#include <endian.h>
+#include <time.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -35,7 +44,8 @@ void run_netgw(void)
         return;
     }
     log_msg("start - nasłuch UDP na porcie %d", UDP_PORT);
-    int rejected = 0;
+    int rejected = 0, replayed = 0;
+    uint64_t last_ts = 0;                          /* znacznik ostatniego przyjętego pakietu */
 
     while (!stop_flag) {
         udp_packet_t pkt;
@@ -55,6 +65,20 @@ void run_netgw(void)
             continue;
         }
 
+        /* ochrona przed powtórzeniem - podpis jest poprawny, sprawdź świeżość */
+        struct timespec t;
+        clock_gettime(CLOCK_REALTIME, &t);
+        int64_t now = (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+        uint64_t ts = be64toh(pkt.ts_us);
+        int64_t age = now - (int64_t)ts;
+        if (ts <= last_ts || age > UDP_MAX_AGE_US || age < -UDP_MAX_AGE_US) {
+            if (++replayed <= 3)
+                log_msg("ODRZUCONO pakiet z %s - powtórzony lub nieaktualny (wiek %.1f s)",
+                        inet_ntoa(from.sin_addr), age / 1e6);
+            continue;
+        }
+        last_ts = ts;
+
         uint32_t bits = ntohl(pkt.value);
         sensor_frame_t f;
         f.sensor = pkt.sensor;
@@ -62,5 +86,6 @@ void run_netgw(void)
         ring_put(&shm->ring, &f);                  /* PRODUCENT */
     }
     close(sock);
-    log_msg("koniec pracy (odrzucono %d pakietów)", rejected);
+    log_msg("koniec pracy (odrzucono: %d z błędnym podpisem, %d powtórzonych/nieaktualnych)",
+            rejected, replayed);
 }

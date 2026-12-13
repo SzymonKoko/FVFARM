@@ -1,0 +1,169 @@
+REVIEW PROJEKTU FVFARM - system sterowania farmą PV
+Repozytorium: https://github.com/SzymonKoko/FVFARM (commit ee4c0be)
+Data: 2026-11-29, testowane na Fedorze (Linux)
+Zmian w kodzie nie wprowadzano.
+
+======================================================================
+1. WYNIKI URUCHOMIENIA
+======================================================================
+Build (make): bez ostrzeżeń.
+Scenariusz ./scripts/demo_scenario.sh - wszystkie 10 kroków przechodzi
+w obu trybach: pamięć dzielona i UDP.
+
+  [OK] Dzień -> GCB zamknięty, trackery TRACKING, falowniki MPPT
+  [OK] Wiatr -> trackery STOW, alarm WARN
+  [OK] Sieć 270 V -> stycznik otwarty, alarm CRIT
+  [OK] Awaria DC stringu A -> FAULT -> ack -> powrót do MPPT
+  [OK] Przegrzanie -> wentylacja ON, ograniczenie mocy do 50 %
+  [OK] limit, maintenance, ps, restart
+  [OK] Złe hasło - odrzucone
+  [OK] UDP: pakiety z fałszywym kluczem HMAC - odrzucone (30 pakietów)
+  [OK] shutdown - po zamknięciu nie zostają żadne obiekty IPC
+  [OK] race_demo: bez ochrony 1 220 628 / 4 000 000,
+                  z semaforem 4 000 000 / 4 000 000
+
+======================================================================
+2. OCENA OGÓLNA
+======================================================================
+Kod jest czysty i czytelny, a komentarze dobrze się nadają do obrony.
+Algorytm zgadza się z tematem projektu. Pokryte są wszystkie wymagania
+z "Dodatkowych wytycznych": pamięć dzielona, data race,
+producent-konsument, fork z tablicą procesów i restartem, funkcje
+admina oraz kryptografia.
+
+Dobrze zrobione detale:
+  - sygnały zrobione poprawnie: handler tylko ustawia flagę, a brak
+    SA_RESTART jest celowy;
+  - sekcje krytyczne są krótkie, bo dane są kopiowane pod blokadą;
+  - CRYPTO_memcmp porównuje w stałym czasie;
+  - po zatrzymaniu każdy proces zostawia swój element w stanie
+    bezpiecznym.
+
+======================================================================
+3. BŁĘDY (POTWIERDZONE TESTEM)
+======================================================================
+[1] "limit abc" ustawia limit mocy na 0 %
+    System odpowiada "limit mocy = abc %", a falowniki przechodzą na
+    LIMITED 0 %. Przyczyną jest atoi w src/p8_admin.c:162.
+    Poprawka: strtol ze sprawdzeniem, czy cały argument jest liczbą.
+
+[2] pvsim wisi na zawsze, gdy pvfarm się zamknie
+    Bufor się zapełnia, a ring_put (tools/pvsim.c:137) blokuje się
+    w sem_wait(empty), więc quit przestaje działać. Zostaje Ctrl+C.
+    Poprawka: sem_timedwait albo sprawdzanie, czy nadzorca żyje
+    (kill(shm->supervisor_pid, 0)).
+
+======================================================================
+4. SŁABE PUNKTY, O KTÓRE PROWADZĄCY MOŻE ZAPYTAĆ
+======================================================================
+[3] Logowanie jest przypisane do PID, który klient sam podaje
+    (pv_cmd_t.client). Każdy proces tego samego użytkownika może
+    wpisać PID zalogowanego pvctl i wydawać polecenia bez hasła.
+    Do tego pvctl zabity Ctrl+C nie wysyła logout. Po 8 takich
+    przypadkach tablica logged_in jest pełna i nikt się już nie
+    zaloguje, choć system odpowiada "zalogowano".
+    Lepiej: sesja z losowym tokenem (RAND_bytes).
+
+[4] UDP można powtórzyć (replay)
+    Wystarczy przechwycić jeden prawdziwy pakiet vdca=950 i odtworzyć
+    go, żeby wywołać awarię falownika. Dokumentacja o tym wspomina,
+    ale poprawka jest tania: numer sekwencyjny lub znacznik czasu
+    wliczony do HMAC i odrzucanie starszych pakietów. Wytyczne
+    punktują kryptografię, więc to łatwy plus.
+
+[5] Nie ma limitu czasu na nieaktualne dane
+    Gdy symulator padnie, system zostaje przy ostatnich pomiarach:
+    falowniki dalej są w MPPT, a energia dalej się nalicza. W
+    prawdziwym systemie po kilku sekundach bez danych powinno być
+    meas_ok = 0.
+
+[6] Odczyt poza zakresem czujnika wyłącza wykrywanie awarii
+    Przy vdc = 1100 V P1 oznacza pomiar jako błędny, a P3 liczy
+    awarię tylko przy poprawnym pomiarze (valid && ...). Falownik
+    przechodzi wtedy w STANDBY zamiast FAULT/CRIT.
+
+[7] Zakleszczenie po SIGKILL
+    Proces zabity w trakcie lock_state() zostawia semafor /pv_state
+    na 0 i cały system staje. Do zakleszczeń w nauka/08 warto
+    dopisać, że rozwiązaniem jest robust mutex
+    (PTHREAD_MUTEX_ROBUST).
+
+======================================================================
+5. DROBIAZGI
+======================================================================
+  - Restart z polecenia admina wlicza się do limitu 5 restartów.
+    Po 5 ręcznych restartach proces zostaje na stałe w stanie FAILED.
+  - Progi nie mają histerezy (tinv 70 C, granice napięcia sieci), więc
+    wartość tuż przy progu powoduje "migotanie" stanów i zalew
+    zdarzeń.
+  - Energia jest zapisywana przez fopen("w"), czyli nie atomowo.
+    .gitignore przewiduje pliki *.tmp, ale w kodzie nie ma zapisu
+    przez plik tymczasowy i rename().
+  - Gdy nadzorca padnie, dzieci zostają jako sieroty.
+    Pomógłby prctl(PR_SET_PDEATHSIG, SIGTERM).
+  - W README brakuje instalacji na Fedorze:
+      sudo dnf install gcc make openssl-devel libxcrypt-devel
+
+======================================================================
+6. PROPOZYCJA
+======================================================================
+Szybkie poprawki: błędy [1] i [2] oraz ochrona przed replay [4] -
+razem kilkanaście linii kodu.
+
+======================================================================
+7. WPROWADZONE POPRAWKI (gałąź poprawki-review, 2026-11-29)
+======================================================================
+[1] POPRAWIONE - src/p8_admin.c: parse_limit() na strtol, przyjmuje
+    tylko liczbę całkowitą 0..100. "limit abc", "60x", "101", "-1"
+    i pusty argument -> "BŁĄD: użycie: limit <0..100>".
+
+[2] POPRAWIONE - src/ring.c: nowa funkcja ring_put_timed()
+    (sem_timedwait, maks. 1 s). tools/pvsim.c z niej korzysta i
+    sprawdza, czy pvfarm działa (mode != SHUTDOWN, kill(pid, 0)).
+    Po shutdown albo kill -9 nadzorcy pvsim sam się kończy. Gdy P1
+    stoi, pvsim wypisuje "bufor pełny" i dalej reaguje na quit.
+
+[4] POPRAWIONE - include/pv.h, tools/pvsim.c, src/p9_netgw.c:
+    pakiet UDP ma podpisany znacznik czasu ts_us (us, ściśle rosnący).
+    P9 odrzuca pakiet, gdy ts <= ostatni przyjęty lub |teraz-ts| > 2 s.
+    Uwaga: zmienił się format pakietu (41 -> 45 bajtów); stary pvsim
+    nie współpracuje z nowym pvfarm - przebudować oba (make).
+
+Testy po zmianach:
+  - build bez ostrzeżeń;
+  - demo_scenario.sh shm i udp: wyniki identyczne jak przed zmianami,
+    0 fałszywych odrzuceń prawdziwych pakietów;
+  - limit: abc / 60x / 101 / -1 / pusty -> odrzucone; 0, 60, 100 -> OK;
+  - pvsim po shutdown i po kill -9 nadzorcy -> kończy się sam;
+  - pvsim przy SIGSTOP P1 -> komunikat "bufor pełny", quit działa;
+  - atak replay (skrypt udający napastnika): odtworzony prawdziwy
+    pakiet, pakiet sprzed 10 s, pakiet z podmienionym znacznikiem ->
+    wszystkie odrzucone, wartość w systemie się nie zmieniła.
+
+Zaktualizowano też dokumentację: DOKUMENTACJA.md, README.md (Fedora),
+nauka/05, 09, 10, 12 oraz przesunięte linki do numerów linii.
+
+Pozostałe punkty review ([3], [5], [6], [7] i drobiazgi) - bez zmian.
+
+======================================================================
+8. ZGODNOŚĆ Z SYSTEMAMI (pokaz: VirtualBox, dystrybucja na bazie Ubuntu)
+======================================================================
+Przetestowane (czysta instalacja, build + demo shm i udp):
+  Ubuntu 20.04  gcc 9   OpenSSL 1.1.1   OK, 0 ostrzeżeń
+  Ubuntu 22.04  gcc 11  OpenSSL 3.0     OK, 0 ostrzeżeń
+  Ubuntu 24.04  gcc 13  OpenSSL 3.0     OK, 0 ostrzeżeń
+  Fedora        gcc     OpenSSL 4       OK, 0 ostrzeżeń
+Nie działa: macOS, Windows bez WSL, WSL1.
+
+Na maszynie do pokazu:
+  1. sudo apt install gcc make libssl-dev libcrypt-dev
+  2. Projekt w katalogu domowym (np. ~/FVFARM), NIE w folderze
+     współdzielonym VirtualBoxa (/media/sf_...) - tam nie działa
+     chmod 600 i "make setup" się wyłoży.
+  3. Zbudować na miejscu: make clean && make (nie kopiować bin/).
+  4. UDP pokazywać na jednej maszynie (-u 127.0.0.1). Między
+     komputerami: karta sieciowa VM "mostkowana" zamiast NAT, ten sam
+     pvfarm.key, zegary zgodne co do 2 s (sudo timedatectl set-ntp true).
+  5. Test przed obroną:
+       ./scripts/demo_scenario.sh && ./scripts/demo_scenario.sh udp
+     Na końcu obu ma być "brak obiektów pv_* (OK)".
