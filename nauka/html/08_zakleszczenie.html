@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
   </nav>
   <main>
     <article>
@@ -48,7 +48,7 @@ A trzyma S1 i czeka na S2, B trzyma S2 i czeka na S1.</p>
 <p>Żeby zapobiec, wystarczy złamać jeden z nich.</p>
 <p><strong>Zagłodzenie</strong> to co innego: system działa, ale jeden proces ciągle przegrywa i czeka.</p>
 <h2 id="gdzie-u-nas-mogoby-wystapic-i-jak-zapobiegamy">Gdzie u nas mogłoby wystąpić i jak zapobiegamy</h2>
-<h3 id="1-kolejnosc-semaforow-w-buforze-srcringc17">1. Kolejność semaforów w buforze – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/ring.c#L17">src/ring.c:17</a></h3>
+<h3 id="1-kolejnosc-semaforow-w-buforze-srcringc17">1. Kolejność semaforów w buforze – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/ring.c#L17">src/ring.c:17</a></h3>
 <p>Błędnie:</p>
 <div class="code"><pre><span></span><code><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">);</span><span class="w">   </span><span class="c1">// zajmij bufor</span>
 <span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">empty</span><span class="p">);</span><span class="w">   </span><span class="c1">// bufor pełny -&gt; śpij, TRZYMAJĄC mutex</span>
@@ -60,8 +60,8 @@ A trzyma S1 i czeka na S2, B trzyma S2 i czeka na S1.</p>
 <figure><a href="diagrams/zakleszczenie.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/zakleszczenie.svg" alt="Graf oczekiwania: zła kolejność semaforów tworzy cykl (zakleszczenie), kolejność z ring.c – nie" loading="lazy"></a><figcaption>Graf oczekiwania: zła kolejność semaforów tworzy cykl (zakleszczenie), kolejność z ring.c – nie</figcaption></figure>
 <h3 id="2-dwa-zamki-pv_state-i-ringmutex">2. Dwa zamki: <code>/pv_state</code> i <code>ring.mutex</code></h3>
 <p>Nigdy nie trzymamy obu naraz. P1 najpierw kończy <code>ring_get()</code> (mutex bufora zwolniony), dopiero
-potem robi <code>lock_state()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p1_sensors.c#L15">src/p1_sensors.c:15</a> i
-<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p1_sensors.c#L27">src/p1_sensors.c:27</a>. Nie ma cyklu.</p>
+potem robi <code>lock_state()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p1_sensors.c#L15">src/p1_sensors.c:15</a> i
+<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p1_sensors.c#L27">src/p1_sensors.c:27</a>. Nie ma cyklu.</p>
 <h3 id="3-jeden-semafor-na-cay-stan">3. Jeden semafor na cały stan</h3>
 <p>Z jednym zasobem nie da się zbudować cyklu. Cena to mniejsza równoległość, ale sekcje są krótkie.</p>
 <h3 id="4-brak-czekania-w-sekcji-krytycznej">4. Brak czekania w sekcji krytycznej</h3>

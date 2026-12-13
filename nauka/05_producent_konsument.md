@@ -89,11 +89,24 @@ mutex i zasnął na `empty`; konsument czekałby na mutex, żeby zwolnić miejsc
 
 **Producent z limitem czasu (`ring_put_timed`).** `pvsim` jest programem zewnętrznym – gdy P1
 nie żyje albo cały `pvfarm` został zamknięty, bufor zostaje pełny na zawsze i zwykły
-`sem_wait(empty)` zawiesiłby symulator. Dlatego `pvsim` używa
-[src/ring.c](../src/ring.c) `ring_put_timed()` – `sem_timedwait(empty)` czeka najwyżej 1 s. Po
-przekroczeniu czasu `pvsim` sprawdza, czy system działa (`shm->mode != MODE_SHUTDOWN` i
-`kill(supervisor_pid, 0)`): jeśli nie – kończy pracę, jeśli tak – pomija cykl i dalej przyjmuje
-polecenia z klawiatury. P9 (część systemu) zostaje przy zwykłym `ring_put()` – przerywa go SIGTERM.
+`sem_wait(empty)` zawiesiłby symulator. Dlatego `pvsim` używa wersji z limitem czasu –
+[src/ring.c:38](../src/ring.c#L38):
+
+```c
+clock_gettime(CLOCK_REALTIME, &t);              /* sem_timedwait: czas bezwzględny */
+t.tv_sec  += ms / 1000;
+...
+if (sem_timedwait(&r->empty, &t) == -1)         /* ETIMEDOUT lub EINTR */
+    return -1;
+```
+
+Reszta jest taka sama jak w `ring_put()`. `sem_timedwait` przyjmuje **czas bezwzględny** (godzinę,
+do której czekać), a nie „ile sekund”, dlatego najpierw doliczamy `ms` do aktualnego zegara.
+
+Po przekroczeniu czasu `pvsim` sprawdza, czy system działa – [tools/pvsim.c:29](../tools/pvsim.c#L29)
+(`shm->mode != MODE_SHUTDOWN` i `kill(supervisor_pid, 0)`, czyli „czy nadzorca istnieje”): jeśli nie –
+kończy pracę, jeśli tak – pomija cykl i dalej przyjmuje polecenia z klawiatury. P9 (część systemu)
+zostaje przy zwykłym `ring_put()` – przerywa go SIGTERM.
 
 ## Drugi producent–konsument: kolejka zdarzeń
 

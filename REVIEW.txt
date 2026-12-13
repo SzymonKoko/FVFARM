@@ -126,7 +126,7 @@ razem kilkanaście linii kodu.
 [4] POPRAWIONE - include/pv.h, tools/pvsim.c, src/p9_netgw.c:
     pakiet UDP ma podpisany znacznik czasu ts_us (us, ściśle rosnący).
     P9 odrzuca pakiet, gdy ts <= ostatni przyjęty lub |teraz-ts| > 2 s.
-    Uwaga: zmienił się format pakietu (41 -> 45 bajtów); stary pvsim
+    Uwaga: zmienił się format pakietu (37 -> 45 bajtów); stary pvsim
     nie współpracuje z nowym pvfarm - przebudować oba (make).
 
 Testy po zmianach:

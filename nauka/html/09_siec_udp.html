@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
   </nav>
   <main>
     <article>
@@ -76,16 +76,18 @@ zapisują liczby różnie).</p>
 <h2 id="w-projekcie">W projekcie</h2>
 <p><code>pvfarm -u</code> uruchamia P9, który odbiera datagramy i wkłada je do <strong>tego samego bufora</strong> co <code>pvsim</code>.
 Dla P1 nic się nie zmienia – transport jest oddzielony od sterowania.</p>
-<p>Pakiet – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/include/pv.h#L165">include/pv.h:165</a>:</p>
+<p>Pakiet – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/include/pv.h#L167">include/pv.h:167</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">__attribute__</span><span class="p">((</span><span class="n">packed</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kt">uint8_t</span><span class="w">  </span><span class="n">sensor</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">ts_us</span><span class="p">;</span><span class="w">          </span><span class="cm">/* znacznik czasu nadawcy [us od 1970], ściśle rosnący, htobe64 */</span>
 <span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w">          </span><span class="cm">/* float jako 32 bity, htonl */</span>
-<span class="w">    </span><span class="kt">uint8_t</span><span class="w">  </span><span class="n">mac</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span><span class="w">        </span><span class="cm">/* HMAC-SHA256 (OpenSSL) z pól powyżej */</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w">  </span><span class="n">mac</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span><span class="w">        </span><span class="cm">/* HMAC-SHA256 (OpenSSL) z pól powyżej - także z ts_us */</span>
 <span class="p">}</span><span class="w"> </span><span class="n">udp_packet_t</span><span class="p">;</span>
 </code></pre></div>
 
-<p><code>packed</code> – bez pustych bajtów między polami, układ identyczny u nadawcy i odbiorcy.</p>
-<p>Odbiorca – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p9_netgw.c#L28">src/p9_netgw.c:28</a>:</p>
+<p><code>packed</code> – bez pustych bajtów między polami, układ identyczny u nadawcy i odbiorcy (45 bajtów).
+<code>ts_us</code> chroni przed powtórzeniem pakietu – opis w <a href="10_kryptografia.html">10_kryptografia.html</a>.</p>
+<p>Odbiorca – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p9_netgw.c#L37">src/p9_netgw.c:37</a>:</p>
 <div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">sock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span><span class="w"> </span><span class="n">SOCK_DGRAM</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
 <span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr_in</span><span class="w"> </span><span class="n">addr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">};</span>
 <span class="n">addr</span><span class="p">.</span><span class="n">sin_family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AF_INET</span><span class="p">;</span>
@@ -97,8 +99,9 @@ Dla P1 nic się nie zmienia – transport jest oddzielony od sterowania.</p>
 <span class="w">    </span><span class="k">continue</span><span class="p">;</span><span class="w">                              </span><span class="cm">/* przerwane sygnałem / zły rozmiar */</span>
 </code></pre></div>
 
-<p>Nadawca – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/tools/pvsim.c#L126">tools/pvsim.c:126</a>:</p>
+<p>Nadawca – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvsim.c#L151">tools/pvsim.c:151</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">pkt</span><span class="p">.</span><span class="n">sensor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint8_t</span><span class="p">)</span><span class="n">s</span><span class="p">;</span>
+<span class="n">pkt</span><span class="p">.</span><span class="n">ts_us</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">htobe64</span><span class="p">(</span><span class="n">next_ts_us</span><span class="p">());</span><span class="w">   </span><span class="cm">/* ochrona przed powtórzeniem */</span>
 <span class="n">pkt</span><span class="p">.</span><span class="n">value</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">htonl</span><span class="p">(</span><span class="n">bits</span><span class="p">);</span>
 <span class="n">HMAC</span><span class="p">(</span><span class="n">EVP_sha256</span><span class="p">(),</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span>
 <span class="w">     </span><span class="n">offsetof</span><span class="p">(</span><span class="n">udp_packet_t</span><span class="p">,</span><span class="w"> </span><span class="n">mac</span><span class="p">),</span><span class="w"> </span><span class="n">pkt</span><span class="p">.</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">);</span>
@@ -114,6 +117,7 @@ w zaporze otworzyć UDP 5555. Podgląd ruchu: <code>sudo tcpdump -i lo udp port 
 <ul>
 <li><em>Dlaczego UDP?</em> – cykliczne pomiary, ważna świeżość, małe opóźnienie.</li>
 <li><em>Co, gdy pakiet zginie?</em> – następny przyjdzie za 0,5 s.</li>
+<li><em>Co, gdy pakiety przyjdą w złej kolejności?</em> – starszy od już przyjętego zostanie odrzucony (<code>ts_us &lt;= last_ts</code>); dla cyklicznych pomiarów to bez znaczenia – liczy się najświeższy.</li>
 <li><em>Co robi <code>bind</code>?</em> – przypisuje gniazdu port, na którym odbiera.</li>
 <li><em>Po co <code>htonl</code>?</em> – jednolita kolejność bajtów w sieci.</li>
 </ul>

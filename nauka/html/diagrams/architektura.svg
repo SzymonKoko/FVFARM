@@ -41,7 +41,7 @@ rect,polygon{stroke-width:1.5}
 <text class="t" x="210.0" y="277.0" text-anchor="middle">bufor cykliczny – 16 miejsc</text>
 <text class="s" x="210.0" y="294.0" text-anchor="middle">semafory: mutex · empty · full</text>
 <path class="e e-data" d="M125,96 L125,250" marker-end="url(#a-data)"/>
-<text class="lbl" x="133" y="180" text-anchor="start">ring_put</text>
+<text class="lbl" x="133" y="180" text-anchor="start">ring_put_timed</text>
 <path class="e e-data" d="M325,196 L325,250" marker-end="url(#a-data)"/>
 <text class="lbl" x="333" y="228" text-anchor="start">ring_put</text>
 <rect class="k-proc" x="110" y="360" width="200" height="56" rx="8"/>

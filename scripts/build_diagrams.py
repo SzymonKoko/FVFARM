@@ -173,7 +173,7 @@ def architektura():
     d.box(250, 140, 150, 56, "P9 netgw", "UDP + podpis HMAC", "proc")
     d.arrow([(325, 96), (325, 140)], "net", "UDP :5555", at=(333, 123), anchor="start")
     d.box(60, 250, 300, 60, "bufor cykliczny – 16 miejsc", "semafory: mutex · empty · full", "ipc")
-    d.arrow([(125, 96), (125, 250)], "data", "ring_put", at=(133, 180), anchor="start")
+    d.arrow([(125, 96), (125, 250)], "data", "ring_put_timed", at=(133, 180), anchor="start")
     d.arrow([(325, 196), (325, 250)], "data", "ring_put", at=(333, 228), anchor="start")
     d.box(110, 360, 200, 56, "P1 sensors", "konsument bufora", "proc")
     d.arrow([(210, 310), (210, 360)], "data", "ring_get", at=(218, 340), anchor="start")
@@ -384,7 +384,8 @@ def producent_konsument():
     d.line([(180, 93), (210, 93), (210, 128)], "data")
     d.line([(180, 163), (210, 163), (210, 138)], "data")
     d.arrow([(210, 133), (240, 133)], "data")
-    d.text(210, 84, "ring_put()", "lbl")
+    d.text(210, 60, "ring_put_timed()", "lbl")
+    d.text(210, 204, "ring_put()", "lbl")
     d.box(830, 108, 130, 50, "P1 sensors", "konsument", "proc")
     d.arrow([(784, 133), (830, 133)], "data")
     d.text(830, 178, "ring_get()", "lbl", "start")
@@ -506,26 +507,29 @@ def zakleszczenie():
 # 09 - UDP
 # =====================================================================================
 def udp():
-    d = Diagram("udp", 920, 390, "Gniazda UDP i budowa pakietu czujnika")
+    d = Diagram("udp", 920, 500, "Gniazda UDP i budowa pakietu czujnika")
     d.text(165, 30, "pvsim -u (nadawca)", "h1")
     d.text(755, 30, "P9 netgw (odbiorca)", "h1")
-    left = ["socket(AF_INET, SOCK_DGRAM)", "HMAC(…) → pkt.mac", "sendto(host:5555)"]
-    right = ["socket(AF_INET, SOCK_DGRAM)", "bind(0.0.0.0:5555)", "recvfrom() – czeka",
-             "sprawdź HMAC → ring_put()"]
+    left = ["socket(AF_INET, SOCK_DGRAM)", "pkt.ts_us = teraz [µs]", "HMAC(…) → pkt.mac",
+            "sendto(host:5555)"]
+    right = ["socket(AF_INET, SOCK_DGRAM)", "bind(0.0.0.0:5555)", "last_ts = 0",
+             "recvfrom() – czeka", "sprawdź HMAC", "sprawdź ts_us → ring_put()"]
     for col, items, kind in ((40, left, "ext"), (630, right, "proc")):
         for i, s in enumerate(items):
             d.box(col, 45 + 55 * i, 250, 38, s, "", kind, mono=True)
             if i:
                 d.arrow([(col + 125, 45 + 55 * i - 17), (col + 125, 45 + 55 * i)])
-    d.arrow([(290, 174), (630, 174)], "net", "datagram UDP, 37 B")
-    d.text(460, 194, "bez połączenia i bez potwierdzeń")
+    d.arrow([(290, 229), (630, 229)], "net", "datagram UDP, 45 B")
+    d.text(460, 249, "bez połączenia i bez potwierdzeń")
 
-    d.text(40, 290, "udp_packet_t – __attribute__((packed)), bez dziur między polami", "t", "start")
-    d.box(40, 302, 110, 46, "sensor", "uint8_t", "state", mono=True)
-    d.box(150, 302, 190, 46, "value", "uint32_t, htonl", "state", mono=True)
-    d.box(340, 302, 540, 46, "mac", "uint8_t[32] – HMAC-SHA256 z pól sensor i value", "ipc", mono=True)
-    for x, s, a in ((40, "0", "start"), (150, "1", "middle"), (340, "5", "middle"), (880, "37 B", "end")):
-        d.text(x, 366, s, "s m", a)
+    d.text(40, 400, "udp_packet_t – __attribute__((packed)), bez dziur między polami", "t", "start")
+    d.box(40, 412, 100, 46, "sensor", "uint8_t", "state", mono=True)
+    d.box(140, 412, 200, 46, "ts_us", "uint64_t, htobe64", "state", mono=True)
+    d.box(340, 412, 160, 46, "value", "uint32_t, htonl", "state", mono=True)
+    d.box(500, 412, 380, 46, "mac", "uint8_t[32] – HMAC z sensor, ts_us, value", "ipc", mono=True)
+    for x, s, a in ((40, "0", "start"), (140, "1", "middle"), (340, "9", "middle"),
+                    (500, "13", "middle"), (880, "45 B", "end")):
+        d.text(x, 476, s, "s m", a)
     d.save()
 
 
@@ -533,21 +537,21 @@ def udp():
 # 10 - kryptografia
 # =====================================================================================
 def hmac():
-    d = Diagram("hmac", 1000, 390, "Podpis HMAC-SHA256 pakietów UDP")
+    d = Diagram("hmac", 1000, 480, "Podpis HMAC-SHA256 i ochrona przed powtórzeniem")
     d.rect(10, 18, 980, 92, "band", 12)
-    d.rect(10, 212, 980, 166, "band", 12)
+    d.rect(10, 212, 980, 256, "band", 12)
     d.text(24, 40, "nadawca · pvsim -u", "t", "start")
     d.text(24, 234, "odbiorca · P9 netgw", "t", "start")
-    d.box(230, 46, 190, 52, "sensor, value", "dane (5 B)", "state", mono=True)
+    d.box(210, 46, 210, 52, "sensor, ts_us, value", "dane (13 B)", "state", mono=True)
     d.box(470, 46, 200, 52, "HMAC-SHA256", "OpenSSL", "sup")
-    d.box(720, 46, 210, 52, "pakiet 37 B", "dane | mac (32 B)", "ipc")
+    d.box(720, 46, 210, 52, "pakiet 45 B", "dane | mac (32 B)", "ipc")
     d.arrow([(420, 72), (470, 72)])
     d.arrow([(670, 72), (720, 72)], "def", "mac", at=(695, 64))
     d.box(470, 130, 200, 50, "klucz 32 B", "pvfarm.key – ta sama kopia", "net")
     d.arrow([(570, 130), (570, 98)], "net")
     d.arrow([(570, 180), (570, 240)], "net")
-    d.arrow([(825, 98), (825, 240)], "net", "sendto → sieć UDP\n(ktoś może zmienić bajty)",
-            at=(835, 160), anchor="start")
+    d.arrow([(825, 98), (825, 240)], "net", "sendto → sieć UDP\n(ktoś może zmienić bajty\nalbo nagrać i powtórzyć)",
+            at=(835, 152), anchor="start")
 
     d.box(720, 240, 210, 52, "odebrany pakiet", "recvfrom()", "ipc")
     d.box(470, 240, 200, 52, "HMAC-SHA256", "z odebranych danych", "sup")
@@ -555,10 +559,15 @@ def hmac():
     d.arrow([(720, 266), (670, 266)], "def", "dane", at=(695, 258))
     d.arrow([(470, 266), (420, 266)], "def", "mac'", at=(445, 258))
     d.arrow([(825, 292), (825, 320), (400, 320), (400, 292)], "def", "pkt.mac", at=(612, 314))
-    d.box(230, 330, 190, 40, "ring_put → P1", "", "ok")
-    d.arrow([(300, 292), (300, 330)], "ok", "równe", at=(292, 316), anchor="end")
+    d.box(230, 340, 190, 52, "świeży ts_us?", "> last_ts i wiek ≤ 2 s", "sup")
+    d.arrow([(325, 292), (325, 340)], "ok", "równe", at=(317, 322), anchor="end")
+    d.box(230, 416, 190, 40, "ring_put → P1", "", "ok")
+    d.arrow([(325, 392), (325, 416)], "ok", "tak", at=(317, 408), anchor="end")
     d.box(20, 300, 170, 50, "odrzuć pakiet", "log tylko 3 pierwszych", "bad")
     d.arrow([(230, 266), (105, 266), (105, 300)], "bad", "różne", at=(168, 258))
+    d.arrow([(230, 366), (105, 366), (105, 350)], "bad", "nie", at=(168, 384))
+    d.text(450, 370, "powtórzony pakiet ma ten sam ts_us → odrzucony;", "s", "start")
+    d.text(450, 388, "zmiana ts_us bez klucza psuje podpis HMAC", "s", "start")
     d.save()
 
 

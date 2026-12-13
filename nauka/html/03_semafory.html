@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
   </nav>
   <main>
     <article>
@@ -99,11 +99,11 @@
 <p>W projekcie są oba rodzaje i wszystkie trzy zastosowania.</p>
 <h2 id="w-projekcie">W projekcie</h2>
 <h3 id="semafor-nazwany-sekcja-krytyczna-stanu">Semafor nazwany – sekcja krytyczna stanu</h3>
-<p>Tworzenie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L65">src/common.c:65</a>:</p>
+<p>Tworzenie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/common.c#L65">src/common.c:65</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">state_sem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sem_open</span><span class="p">(</span><span class="n">SEM_STATE</span><span class="p">,</span><span class="w"> </span><span class="n">O_CREAT</span><span class="p">,</span><span class="w"> </span><span class="mo">0600</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 </code></pre></div>
 
-<p>Użycie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L111">src/common.c:111</a>:</p>
+<p>Użycie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/common.c#L111">src/common.c:111</a>:</p>
 <div class="code"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">lock_state</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="cm">/* sem_wait może zostać przerwany sygnałem (EINTR) - wtedy próbujemy ponownie */</span>
@@ -117,7 +117,7 @@
 <span class="p">}</span>
 </code></pre></div>
 
-<h3 id="semafory-nienazwane-w-pamieci-dzielonej-srccommonc57">Semafory nienazwane w pamięci dzielonej – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L57">src/common.c:57</a></h3>
+<h3 id="semafory-nienazwane-w-pamieci-dzielonej-srccommonc57">Semafory nienazwane w pamięci dzielonej – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/common.c#L57">src/common.c:57</a></h3>
 <div class="code"><pre><span></span><code><span class="cm">/* 2. semafory NIENAZWANE w pamięci dzielonej (pshared = 1 -&gt; między procesami) */</span>
 <span class="n">sem_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">ring</span><span class="p">.</span><span class="n">mutex</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
 <span class="n">sem_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">ring</span><span class="p">.</span><span class="n">empty</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">RING_SIZE</span><span class="p">);</span>
@@ -157,7 +157,7 @@
 </tr>
 </tbody>
 </table></div>
-<h3 id="semafor-jako-sygna-srccommonc131">Semafor jako sygnał – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/common.c#L131">src/common.c:131</a></h3>
+<h3 id="semafor-jako-sygna-srccommonc131">Semafor jako sygnał – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/common.c#L131">src/common.c:131</a></h3>
 <div class="code"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">notify_controllers</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">P_GRID</span><span class="p">]);</span>

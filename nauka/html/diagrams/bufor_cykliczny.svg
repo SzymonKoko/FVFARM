@@ -85,7 +85,8 @@ rect,polygon{stroke-width:1.5}
 <path class="e e-data" d="M180,93 L210,93 L210,128"/>
 <path class="e e-data" d="M180,163 L210,163 L210,138"/>
 <path class="e e-data" d="M210,133 L240,133" marker-end="url(#a-data)"/>
-<text class="lbl" x="210" y="84" text-anchor="middle">ring_put()</text>
+<text class="lbl" x="210" y="60" text-anchor="middle">ring_put_timed()</text>
+<text class="lbl" x="210" y="204" text-anchor="middle">ring_put()</text>
 <rect class="k-proc" x="830" y="108" width="130" height="50" rx="8"/>
 <text class="t" x="895.0" y="130.0" text-anchor="middle">P1 sensors</text>
 <text class="s" x="895.0" y="147.0" text-anchor="middle">konsument</text>

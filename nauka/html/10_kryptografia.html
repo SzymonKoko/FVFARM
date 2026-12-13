@@ -30,7 +30,7 @@
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/b774c0a84c921bfccac8a4bb71667f6668b9beb6">b774c0a</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
   </nav>
   <main>
     <article>
@@ -85,7 +85,7 @@
 <div class="code"><pre><span></span><code>admin:$6$Zt2iN0k1ydvBEQJm$9n1Hq...dlugi_hash...
 </code></pre></div>
 
-<p>Sprawdzanie w P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L43">src/p8_admin.c:43</a>:</p>
+<p>Sprawdzanie w P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L44">src/p8_admin.c:44</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">check_password</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">user</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">pass</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="p">...</span>
@@ -100,21 +100,21 @@
 <p><code>crypt(hasło, zapisany_hash)</code> odczytuje z zapisanego hasha algorytm (<code>$6$</code>) i sól, liczy hash
 podanego hasła tą samą metodą. Jeśli wynik jest identyczny, hasło jest poprawne. Hasło nigdzie nie
 jest zapisane.</p>
-<p>Dodatkowo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p8_admin.c#L133">src/p8_admin.c:133</a>:</p>
+<p>Dodatkowo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L146">src/p8_admin.c:146</a>:</p>
 <ul>
 <li>bez zalogowania P8 odrzuca polecenia („najpierw: login”),</li>
 <li>błędne hasło → zdarzenie WARN w dzienniku i <code>sleep(1)</code> (utrudnia zgadywanie),</li>
 <li>komunikat „błędny login <strong>lub</strong> hasło” nie zdradza, czy użytkownik istnieje,</li>
-<li><code>pvctl</code> czyta hasło funkcją <code>getpass()</code> – bez wyświetlania na ekranie (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/tools/pvctl.c#L43">tools/pvctl.c:43</a>).</li>
+<li><code>pvctl</code> czyta hasło funkcją <code>getpass()</code> – bez wyświetlania na ekranie (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvctl.c#L43">tools/pvctl.c:43</a>).</li>
 </ul>
 <h2 id="2-podpis-pakietow-udp-hmac-sha256-z-openssl">2. Podpis pakietów UDP – HMAC-SHA256 z OpenSSL</h2>
-<figure><a href="diagrams/hmac.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/hmac.svg" alt="HMAC: nadawca podpisuje dane kluczem, odbiorca liczy podpis jeszcze raz i porównuje w stałym czasie" loading="lazy"></a><figcaption>HMAC: nadawca podpisuje dane kluczem, odbiorca liczy podpis jeszcze raz i porównuje w stałym czasie</figcaption></figure>
-<p>Nadawca (<code>pvsim</code>) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/tools/pvsim.c#L133">tools/pvsim.c:133</a>:</p>
+<figure><a href="diagrams/hmac.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/hmac.svg" alt="HMAC: nadawca podpisuje dane razem ze znacznikiem czasu ts_us, odbiorca liczy podpis jeszcze raz, porównuje go w stałym czasie, a potem sprawdza, czy pakiet jest świeży" loading="lazy"></a><figcaption>HMAC: nadawca podpisuje dane razem ze znacznikiem czasu ts_us, odbiorca liczy podpis jeszcze raz, porównuje go w stałym czasie, a potem sprawdza, czy pakiet jest świeży</figcaption></figure>
+<p>Nadawca (<code>pvsim</code>) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvsim.c#L155">tools/pvsim.c:155</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">HMAC</span><span class="p">(</span><span class="n">EVP_sha256</span><span class="p">(),</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span>
 <span class="w">     </span><span class="n">offsetof</span><span class="p">(</span><span class="n">udp_packet_t</span><span class="p">,</span><span class="w"> </span><span class="n">mac</span><span class="p">),</span><span class="w"> </span><span class="n">pkt</span><span class="p">.</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">);</span>
 </code></pre></div>
 
-<p>Odbiorca (P9) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/b774c0a84c921bfccac8a4bb71667f6668b9beb6/src/p9_netgw.c#L47">src/p9_netgw.c:47</a>:</p>
+<p>Odbiorca (P9) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p9_netgw.c#L57">src/p9_netgw.c:57</a>:</p>
 <div class="code"><pre><span></span><code><span class="cm">/* weryfikacja podpisu HMAC-SHA256 (OpenSSL) */</span>
 <span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">mac</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
 <span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">mac_len</span><span class="p">;</span>
@@ -134,11 +134,36 @@ po drodze albo wysłany przez kogoś bez klucza zostaje odrzucony.</p>
 <span class="c1"># log pvfarm: [netgw] ODRZUCONO pakiet z 127.0.0.1 - błędny podpis HMAC</span>
 </code></pre></div>
 
+<h2 id="3-ochrona-przed-powtorzeniem-replay">3. Ochrona przed powtórzeniem (replay)</h2>
+<p>Sam podpis nie wystarcza: napastnik może <strong>nagrać</strong> prawdziwy pakiet (np. <code>vdca=950 V</code>) i wysłać go
+ponownie później – podpis dalej jest poprawny, więc bez dodatkowej ochrony wywołałby awarię falownika.</p>
+<p>Dlatego każdy pakiet ma <strong>znacznik czasu <code>ts_us</code></strong> (mikrosekundy od 1970, ściśle rosnący), objęty
+podpisem HMAC. Nadawca bierze go z zegara, a gdy dwa pakiety wypadną w tej samej mikrosekundzie,
+dodaje 1 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvsim.c#L36">tools/pvsim.c:36</a>:</p>
+<div class="code"><pre><span></span><code><span class="n">clock_gettime</span><span class="p">(</span><span class="n">CLOCK_REALTIME</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
+<span class="kt">uint64_t</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint64_t</span><span class="p">)</span><span class="n">t</span><span class="p">.</span><span class="n">tv_sec</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1000000u</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="kt">uint64_t</span><span class="p">)</span><span class="n">t</span><span class="p">.</span><span class="n">tv_nsec</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1000u</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">now</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">last</span><span class="p">)</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="k">return</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">now</span><span class="p">;</span>
+</code></pre></div>
+
+<p>Bramka P9 po sprawdzeniu podpisu odrzuca pakiet, gdy – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p9_netgw.c#L74">src/p9_netgw.c:74</a>:</p>
+<div class="code"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ts</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">last_ts</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">age</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">UDP_MAX_AGE_US</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">age</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="o">-</span><span class="n">UDP_MAX_AGE_US</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cm">/* ODRZUCONO - powtórzony lub nieaktualny */</span>
+<span class="p">}</span>
+<span class="n">last_ts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ts</span><span class="p">;</span>
+</code></pre></div>
+
+<ul>
+<li><code>ts &lt;= last_ts</code> – kopia pakietu, który już był (albo starszy od przyjętego),</li>
+<li><code>|teraz − ts| &gt; 2 s</code> – pakiet stary; działa też po restarcie P9, gdy <code>last_ts</code> zaczyna od 0,</li>
+<li>zmiana <code>ts_us</code> na świeży bez znajomości klucza psuje podpis → „błędny podpis HMAC”.</li>
+</ul>
+<p>Warunek: zegary nadawcy i bramki zgodne z dokładnością do 2 s (ten sam komputer albo NTP).</p>
 <h2 id="ograniczenia-uczciwie-na-obronie">Ograniczenia (uczciwie na obronie)</h2>
 <ul>
 <li>UDP jest <strong>podpisany, ale nie szyfrowany</strong> – podsłuch widzi wartości. Pełne rozwiązanie: <strong>DTLS</strong>
   (TLS dla UDP, też jest w OpenSSL), ale wymaga certyfikatów i jest bardziej złożone.</li>
-<li>Brak ochrony przed <strong>powtórzeniem</strong> pakietu (replay) – można by dodać numer kolejny.</li>
+<li>Jeden nadawca na bramkę: dwa <code>pvsim</code> naraz miałyby przeplatane znaczniki i część pakietów byłaby odrzucana (rozwiązanie: <code>last_ts</code> osobno dla każdego nadawcy).</li>
 <li>Hasło idzie lokalną kolejką bez szyfrowania; chroni ją prawo dostępu 0600.</li>
 </ul>
 <h2 id="pytania">Pytania</h2>

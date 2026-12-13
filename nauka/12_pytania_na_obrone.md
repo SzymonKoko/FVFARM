@@ -55,5 +55,13 @@ libcrypt są sprawdzone i powszechnie używane.
 
 **Co, gdy `pvsim` jest szybszy niż P1?** Bufor się zapełni i `pvsim` zaśnie na `empty`. Nic nie ginie.
 
+**Co, gdy P1 w ogóle nie odbiera albo `pvfarm` się zamknie?** `pvsim` czeka na miejsce najwyżej 1 s
+(`sem_timedwait`). Potem sprawdza, czy nadzorca żyje: jeśli nie – kończy się sam, jeśli tak – pomija
+cykl i dalej reaguje na polecenia.
+
+**Co, gdy operator wpisze `limit abc`?** P8 sprawdza argument funkcją `strtol` ([src/p8_admin.c:66](../src/p8_admin.c#L66)): cały napis musi być
+liczbą 0–100, inaczej odpowiada „użycie: limit <0..100>” i nic nie zmienia. Wcześniej `atoi("abc")`
+dawało 0, czyli limit mocy 0 %.
+
 **Co, gdy P7 nie działa?** Kolejka zdarzeń się zapełni; nadawcy mają `O_NONBLOCK`, więc sterowanie
 działa dalej. Nadzorca restartuje P7.

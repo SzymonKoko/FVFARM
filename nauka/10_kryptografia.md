@@ -65,7 +65,7 @@ Dodatkowo – [src/p8_admin.c:146](../src/p8_admin.c#L146):
 
 ## 2. Podpis pakietów UDP – HMAC-SHA256 z OpenSSL
 
-![HMAC: nadawca podpisuje dane kluczem, odbiorca liczy podpis jeszcze raz i porównuje w stałym czasie](diagrams/hmac.svg)
+![HMAC: nadawca podpisuje dane razem ze znacznikiem czasu ts_us, odbiorca liczy podpis jeszcze raz, porównuje go w stałym czasie, a potem sprawdza, czy pakiet jest świeży](diagrams/hmac.svg)
 
 Nadawca (`pvsim`) – [tools/pvsim.c:155](../tools/pvsim.c#L155):
 
@@ -104,8 +104,18 @@ openssl rand -out fake.key 32
 Sam podpis nie wystarcza: napastnik może **nagrać** prawdziwy pakiet (np. `vdca=950 V`) i wysłać go
 ponownie później – podpis dalej jest poprawny, więc bez dodatkowej ochrony wywołałby awarię falownika.
 
-Dlatego każdy pakiet ma **znacznik czasu `ts_us`** (mikrosekundy, ściśle rosnący), objęty podpisem
-HMAC. Bramka P9 – [src/p9_netgw.c](../src/p9_netgw.c) – po sprawdzeniu podpisu odrzuca pakiet, gdy:
+Dlatego każdy pakiet ma **znacznik czasu `ts_us`** (mikrosekundy od 1970, ściśle rosnący), objęty
+podpisem HMAC. Nadawca bierze go z zegara, a gdy dwa pakiety wypadną w tej samej mikrosekundzie,
+dodaje 1 – [tools/pvsim.c:36](../tools/pvsim.c#L36):
+
+```c
+clock_gettime(CLOCK_REALTIME, &t);
+uint64_t now = (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u;
+if (now <= last) now = last + 1;
+return last = now;
+```
+
+Bramka P9 po sprawdzeniu podpisu odrzuca pakiet, gdy – [src/p9_netgw.c:74](../src/p9_netgw.c#L74):
 
 ```c
 if (ts <= last_ts || age > UDP_MAX_AGE_US || age < -UDP_MAX_AGE_US) {
