@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Semafory POSIX – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html" aria-current="page">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="3-semafory-posix">3. Semafory POSIX</h1>
+<h2 id="teoria">Teoria</h2>
+<p>Semafor = licznik ≥ 0 z dwiema <strong>niepodzielnymi</strong> operacjami:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operacja</th>
+<th>Działanie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sem_wait(s)</code> (P)</td>
+<td>jeśli <code>s &gt; 0</code> → <code>s--</code>; jeśli <code>s == 0</code> → proces <strong>śpi</strong>, aż ktoś zrobi <code>sem_post</code></td>
+</tr>
+<tr>
+<td><code>sem_post(s)</code> (V)</td>
+<td><code>s++</code>, budzi czekający proces</td>
+</tr>
+<tr>
+<td><code>sem_trywait(s)</code></td>
+<td>jak <code>sem_wait</code>, ale nie czeka (błąd, gdy 0)</td>
+</tr>
+<tr>
+<td><code>sem_timedwait(s, t)</code></td>
+<td>czeka najwyżej do chwili <code>t</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Zastosowania:
+- <strong>binarny</strong> (start 1) – mutex, chroni sekcję krytyczną,
+- <strong>zliczający</strong> (start N) – liczy zasoby (wolne miejsca w buforze),
+- <strong>sygnalizacyjny</strong> (start 0) – jeden proces czeka, drugi go budzi.</p>
+<p>Rodzaje POSIX:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>nazwany</th>
+<th>nienazwany</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tworzenie</td>
+<td><code>sem_open("/nazwa", O_CREAT, 0600, wartość)</code></td>
+<td><code>sem_init(&amp;s, 1, wartość)</code></td>
+</tr>
+<tr>
+<td>gdzie</td>
+<td><code>/dev/shm/sem.nazwa</code></td>
+<td>w pamięci dzielonej (drugi argument 1 = między procesami)</td>
+</tr>
+<tr>
+<td>usuwanie</td>
+<td><code>sem_close</code> + <code>sem_unlink</code></td>
+<td><code>sem_destroy</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>W projekcie są oba rodzaje i wszystkie trzy zastosowania.</p>
+<h2 id="w-projekcie">W projekcie</h2>
+<h3 id="semafor-nazwany-sekcja-krytyczna-stanu">Semafor nazwany – sekcja krytyczna stanu</h3>
+<p>Tworzenie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L65">src/common.c:65</a>:</p>
+<div class="code"><pre><span></span><code><span class="n">state_sem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sem_open</span><span class="p">(</span><span class="n">SEM_STATE</span><span class="p">,</span><span class="w"> </span><span class="n">O_CREAT</span><span class="p">,</span><span class="w"> </span><span class="mo">0600</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+</code></pre></div>
+
+<p>Użycie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L111">src/common.c:111</a>:</p>
+<div class="code"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">lock_state</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="cm">/* sem_wait może zostać przerwany sygnałem (EINTR) - wtedy próbujemy ponownie */</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">sem_wait</span><span class="p">(</span><span class="n">state_sem</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">errno</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">EINTR</span><span class="p">)</span>
+<span class="w">        </span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">unlock_state</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="n">state_sem</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="semafory-nienazwane-w-pamieci-dzielonej-srccommonc57">Semafory nienazwane w pamięci dzielonej – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L57">src/common.c:57</a></h3>
+<div class="code"><pre><span></span><code><span class="cm">/* 2. semafory NIENAZWANE w pamięci dzielonej (pshared = 1 -&gt; między procesami) */</span>
+<span class="n">sem_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">ring</span><span class="p">.</span><span class="n">mutex</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="n">sem_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">ring</span><span class="p">.</span><span class="n">empty</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">RING_SIZE</span><span class="p">);</span>
+<span class="n">sem_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">ring</span><span class="p">.</span><span class="n">full</span><span class="p">,</span><span class="w">  </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">P_COUNT</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span>
+<span class="w">    </span><span class="n">sem_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">i</span><span class="p">],</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Semafor</th>
+<th>Start</th>
+<th>Rola</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ring.mutex</code></td>
+<td>1</td>
+<td>binarny – wyłączny dostęp do bufora</td>
+</tr>
+<tr>
+<td><code>ring.empty</code></td>
+<td>16</td>
+<td>zliczający – wolne miejsca</td>
+</tr>
+<tr>
+<td><code>ring.full</code></td>
+<td>0</td>
+<td>zliczający – elementy do odczytu</td>
+</tr>
+<tr>
+<td><code>notify[i]</code></td>
+<td>0</td>
+<td>sygnalizacyjny – „są nowe dane”</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="semafor-jako-sygna-srccommonc131">Semafor jako sygnał – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L131">src/common.c:131</a></h3>
+<div class="code"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">notify_controllers</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">P_GRID</span><span class="p">]);</span>
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">P_INVERTER</span><span class="p">]);</span>
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">P_TRACKER</span><span class="p">]);</span>
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">P_THERMAL</span><span class="p">]);</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">wait_for_data</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">id</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">id</span><span class="p">]);</span><span class="w">                    </span><span class="cm">/* śpij do nowych danych (lub sygnału) */</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">sem_trywait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">notify</span><span class="p">[</span><span class="n">id</span><span class="p">])</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w">     </span><span class="cm">/* pomiń nadmiarowe powiadomienia      */</span>
+<span class="w">        </span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Sterownik nie sprawdza w kółko „czy coś się zmieniło” (to marnowałoby procesor), tylko śpi na
+semaforze. P1 po każdym pomiarze robi <code>sem_post</code> i go budzi. <code>sem_trywait</code> w pętli zeruje licznik –
+po kilku pomiarach wystarczy obudzić się raz.</p>
+<h2 id="semafor-a-mutex">Semafor a mutex</h2>
+<p>Mutex ma właściciela – odblokować go może tylko ten, kto zablokował. Semafor nie: <code>sem_post</code> może
+zrobić każdy proces, dlatego nadaje się też do sygnalizacji (<code>notify</code>, <code>full</code>, <code>empty</code>).</p>
+<h2 id="pytania">Pytania</h2>
+<ul>
+<li><em>Co się dzieje w <code>sem_wait</code>, gdy wartość = 0?</em> – proces zasypia (stan oczekujący, nie zużywa CPU).</li>
+<li><em>Co oznacza drugi argument <code>sem_init</code> = 1?</em> – semafor współdzielony przez procesy; musi leżeć w pamięci dzielonej.</li>
+<li><em>Po co pętla z <code>EINTR</code> w <code>lock_state</code>?</em> – sygnał może przerwać <code>sem_wait</code>; do sekcji krytycznej musimy jednak wejść, więc próbujemy ponownie.</li>
+<li><em>Nazwany czy nienazwany?</em> – nazwany jest dostępny po nazwie dla każdego procesu; nienazwany leży razem z danymi, które chroni (bufor).</li>
+</ul>
+    </article>
+    <footer class="pager"><a class="prev" href="02_pamiec_dzielona.html">← 2. Pamięć dzielona POSIX</a><a class="next" href="04_data_race.html">4. Data race i sekcja krytyczna →</a></footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Materiały do nauki – obrona projektu – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html" aria-current="page">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="materiay-do-nauki-obrona-projektu">Materiały do nauki – obrona projektu</h1>
+<p>Każdy plik: <strong>teoria w skrócie → gdzie w projekcie (prawdziwy kod, link do linii) → pytania</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Zagadnienie</th>
+<th>Plik</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Architektura – zacznij tutaj</td>
+<td><a href="00_architektura.html">00_architektura.html</a></td>
+</tr>
+<tr>
+<td>1</td>
+<td>Procesy: <code>fork</code>, <code>waitpid</code>, zombie, tablica procesów</td>
+<td><a href="01_procesy.html">01_procesy.html</a></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Pamięć dzielona: <code>shm_open</code>, <code>mmap</code></td>
+<td><a href="02_pamiec_dzielona.html">02_pamiec_dzielona.html</a></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Semafory</td>
+<td><a href="03_semafory.html">03_semafory.html</a></td>
+</tr>
+<tr>
+<td>4</td>
+<td>Data race i sekcja krytyczna</td>
+<td><a href="04_data_race.html">04_data_race.html</a></td>
+</tr>
+<tr>
+<td>5</td>
+<td>Producent–konsument</td>
+<td><a href="05_producent_konsument.html">05_producent_konsument.html</a></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Kolejki komunikatów</td>
+<td><a href="06_kolejki_komunikatow.html">06_kolejki_komunikatow.html</a></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Sygnały</td>
+<td><a href="07_sygnaly.html">07_sygnaly.html</a></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Zakleszczenie</td>
+<td><a href="08_zakleszczenie.html">08_zakleszczenie.html</a></td>
+</tr>
+<tr>
+<td>9</td>
+<td>Sieć UDP</td>
+<td><a href="09_siec_udp.html">09_siec_udp.html</a></td>
+</tr>
+<tr>
+<td>10</td>
+<td>Kryptografia (OpenSSL, crypt)</td>
+<td><a href="10_kryptografia.html">10_kryptografia.html</a></td>
+</tr>
+<tr>
+<td>11</td>
+<td>Algorytm sterowania</td>
+<td><a href="11_algorytm_sterowania.html">11_algorytm_sterowania.html</a></td>
+</tr>
+<tr>
+<td>12</td>
+<td>Pytania na obronę – ściąga</td>
+<td><a href="12_pytania_na_obrone.html">12_pytania_na_obrone.html</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="plan-pokazu-25-min">Plan pokazu (25 min)</h2>
+<ol>
+<li>Temat, aktorzy, obiekty – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/DOKUMENTACJA.md">DOKUMENTACJA.md</a> (3 min)</li>
+<li>Architektura + <code>ls /dev/shm /dev/mqueue</code> w trakcie pracy (5 min)</li>
+<li>Na żywo: <code>pvfarm -t 30</code>, <code>pvsim</code>, <code>pvctl</code>: <code>status</code>, <code>storm</code>, <code>gridcrit</code>, <code>dcfault a</code> + <code>ack</code>, <code>ps</code>, <code>restart thermal</code> (6 min)</li>
+<li>Data race: <code>race_demo unsafe</code> / <code>safe</code> + gdzie są sekcje krytyczne (4 min)</li>
+<li>Producent–konsument: <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/ring.c">src/ring.c</a> (4 min)</li>
+<li>Bonus: UDP + HMAC (podpis złym kluczem odrzucony), logowanie, <code>shutdown</code> (3 min)</li>
+</ol>
+    </article>
+    <footer class="pager"><span></span><a class="next" href="00_architektura.html">0. Architektura →</a></footer>
+  </main>
+</div>
+</body>
+</html>

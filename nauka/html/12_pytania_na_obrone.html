@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. Pytania na obronę – ściąga – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html" aria-current="page">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="12-pytania-na-obrone-sciaga">12. Pytania na obronę – ściąga</h1>
+<p><strong>Ile procesów i po co?</strong> Nadzorca + 8 procesów (P1–P8) + opcjonalnie P9. Każdy steruje jednym
+obiektem z tematu; P1 zbiera pomiary, nadzorca zarządza procesami. Poza systemem: <code>pvsim</code> (czujniki)
+i <code>pvctl</code> (operator).</p>
+<p><strong>Czy to symulacja?</strong> Nie. System przetwarza komunikaty w czasie rzeczywistym; symulowane są tylko
+czujniki (osobny program).</p>
+<p><strong>Jakie mechanizmy IPC?</strong> Pamięć dzielona (stan), semafory (sekcja krytyczna, bufor, budzenie),
+kolejki komunikatów (zdarzenia, polecenia), sygnały (zatrzymanie, restart), opcjonalnie UDP.</p>
+<p><strong>Dlaczego POSIX?</strong> Proste API, obiekty widoczne w <code>/dev/shm</code> i <code>/dev/mqueue</code>, zgodne z przykładami
+z laboratorium (<code>POSIX_writer.c</code> / <code>POSIX_reader.c</code>).</p>
+<p><strong>Gdzie jest sekcja krytyczna?</strong> Każdy dostęp do pamięci dzielonej między <code>lock_state()</code> a
+<code>unlock_state()</code> (semafor <code>/pv_state</code>) oraz operacje na buforze pod <code>ring.mutex</code>.</p>
+<p><strong>Pokaż data race.</strong> <code>race_demo unsafe</code> gubi ponad połowę zwiększeń, <code>safe</code> daje poprawny wynik.
+W systemie: maska <code>cond</code> zmieniana <code>|=</code> przez kilka procesów.</p>
+<p><strong>Producent–konsument?</strong> Bufor 16 komunikatów, semafory <code>empty</code> (16), <code>full</code> (0), <code>mutex</code> (1).
+Producenci: <code>pvsim</code>, P9. Konsument: P1. Plik <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/ring.c">src/ring.c</a>.</p>
+<p><strong>Zakleszczenie?</strong> Zapobiegamy: najpierw semafor zliczający, potem mutex; nigdy dwa zamki naraz;
+jeden zamek na stan; brak czekania w sekcji. Ryzyko: <code>kill -9</code> procesu w sekcji krytycznej.</p>
+<p><strong>Skąd sterownik wie o nowych danych?</strong> Śpi w <code>sem_wait(&amp;notify[i])</code>, P1 robi <code>sem_post</code>.</p>
+<p><strong>Co, gdy proces padnie?</strong> Nadzorca co sekundę robi <code>waitpid(WNOHANG)</code>, odnotowuje to w tablicy
+procesów i uruchamia proces ponownie (maks. 5 razy).</p>
+<p><strong>Co zwraca <code>fork()</code>?</strong> PID dziecka w rodzicu, 0 w dziecku, −1 przy błędzie.</p>
+<p><strong>Zombie?</strong> Zakończone dziecko, którego kodu wyjścia rodzic nie odebrał.</p>
+<p><strong>Co robi handler sygnału?</strong> Tylko ustawia <code>stop_flag</code>. Proces kończy pętlę i ustawia stan bezpieczny.</p>
+<p><strong>SIGTERM a SIGKILL?</strong> SIGTERM da się obsłużyć (sprzątanie), SIGKILL nie.</p>
+<p><strong>Kolejka a pamięć dzielona?</strong> Kolejka przenosi wiadomości (każda dociera, synchronizacja w jądrze),
+pamięć dzielona trzyma aktualny stan (synchronizacja semaforem).</p>
+<p><strong>Jak przechowujecie hasło?</strong> W formacie <code>/etc/shadow</code>: <code>admin:$6$sól$hash</code>, tworzone
+<code>openssl passwd -6</code>, sprawdzane funkcją <code>crypt()</code>.</p>
+<p><strong>Jak chronicie sieć?</strong> Każdy pakiet UDP ma podpis HMAC-SHA256 (OpenSSL) z tajnym kluczem z
+<code>openssl rand</code>. Pakiety bez poprawnego podpisu są odrzucane. Brak szyfrowania – pełne rozwiązanie: DTLS.</p>
+<p><strong>Dlaczego biblioteki, a nie własna kryptografia?</strong> Własne implementacje łatwo zepsuć; OpenSSL i
+libcrypt są sprawdzone i powszechnie używane.</p>
+<p><strong>Czy <code>volatile</code> wystarczy do synchronizacji?</strong> Nie – nie robi z <code>++</code> operacji niepodzielnej.</p>
+<p><strong>Co, gdy <code>pvsim</code> jest szybszy niż P1?</strong> Bufor się zapełni i <code>pvsim</code> zaśnie na <code>empty</code>. Nic nie ginie.</p>
+<p><strong>Co, gdy P7 nie działa?</strong> Kolejka zdarzeń się zapełni; nadawcy mają <code>O_NONBLOCK</code>, więc sterowanie
+działa dalej. Nadzorca restartuje P7.</p>
+    </article>
+    <footer class="pager"><a class="prev" href="11_algorytm_sterowania.html">← 11. Algorytm sterowania</a></footer>
+  </main>
+</div>
+</body>
+</html>

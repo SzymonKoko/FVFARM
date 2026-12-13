@@ -16,7 +16,14 @@ komunikujących się mechanizmami **POSIX IPC**. Kryptografia z gotowych bibliot
 | UDP + HMAC-SHA256 (OpenSSL) | [src/p9_netgw.c](src/p9_netgw.c), [tools/pvsim.c](tools/pvsim.c) |
 | logowanie: `crypt()` + `openssl passwd -6` | [src/p8_admin.c](src/p8_admin.c) |
 
-Materiały do nauki: **[nauka/](nauka/README.md)**. Dokumentacja projektu: **[DOKUMENTACJA.md](DOKUMENTACJA.md)**.
+Materiały do nauki: **[nauka/](nauka/README.md)**, także jako strony HTML: otwórz `nauka/html/index.html`
+w przeglądarce. Po zmianie plików `.md` przebuduj je (Python-Markdown + Pygments przez `uv`):
+
+```bash
+uv run --no-project --with markdown --with pygments python scripts/build_html.py
+```
+
+Dokumentacja projektu: **[DOKUMENTACJA.md](DOKUMENTACJA.md)**.
 
 ## Wymagania (Linux / WSL)
 

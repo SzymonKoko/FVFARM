@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Sygnały – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html" aria-current="page">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="7-sygnay">7. Sygnały</h1>
+<h2 id="teoria">Teoria</h2>
+<p>Sygnał – asynchroniczne powiadomienie procesu (od jądra lub <code>kill(pid, sig)</code>). Proces może wykonać
+akcję domyślną, zignorować sygnał (<code>SIG_IGN</code>) albo obsłużyć go funkcją (handler, <code>sigaction</code>).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Sygnał</th>
+<th>U nas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SIGTERM</code></td>
+<td>„zakończ się” – nadzorca do dzieci, P8 do nadzorcy lub do procesu przy restarcie</td>
+</tr>
+<tr>
+<td><code>SIGINT</code> (Ctrl+C)</td>
+<td>obsługuje tylko nadzorca, dzieci ignorują</td>
+</tr>
+<tr>
+<td><code>SIGKILL</code></td>
+<td>nie da się go przechwycić – proces ginie od razu</td>
+</tr>
+<tr>
+<td><code>SIGCHLD</code></td>
+<td>jądro wysyła rodzicowi po zakończeniu dziecka (u nas <code>waitpid</code> co sekundę)</td>
+</tr>
+</tbody>
+</table></div>
+<p>W handlerze wolno robić bardzo mało (np. nie <code>printf</code>). Najbezpieczniej: <strong>ustawić flagę</strong>.</p>
+<h2 id="w-projekcie-srccommonc147">W projekcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L147">src/common.c:147</a></h2>
+<div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">on_signal</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">sig</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">sig</span><span class="p">;</span>
+<span class="w">    </span><span class="n">stop_flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">          </span><span class="cm">/* w handlerze tylko ustawiamy flagę */</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">setup_signals</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">is_child</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">sigaction</span><span class="w"> </span><span class="n">sa</span><span class="p">;</span>
+<span class="w">    </span><span class="n">memset</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sa</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">sa</span><span class="p">);</span>
+<span class="w">    </span><span class="n">sa</span><span class="p">.</span><span class="n">sa_handler</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">on_signal</span><span class="p">;</span>
+<span class="w">    </span><span class="n">sa</span><span class="p">.</span><span class="n">sa_flags</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">      </span><span class="cm">/* bez SA_RESTART: sem_wait/mq_receive/sleep zostaną przerwane */</span>
+<span class="w">    </span><span class="n">sigemptyset</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sa</span><span class="p">.</span><span class="n">sa_mask</span><span class="p">);</span>
+<span class="w">    </span><span class="n">sigaction</span><span class="p">(</span><span class="n">SIGTERM</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">sa</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">is_child</span><span class="p">)</span>
+<span class="w">        </span><span class="n">sa</span><span class="p">.</span><span class="n">sa_handler</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SIG_IGN</span><span class="p">;</span><span class="w">   </span><span class="cm">/* Ctrl+C obsługuje tylko nadzorca */</span>
+<span class="w">    </span><span class="n">sigaction</span><span class="p">(</span><span class="n">SIGINT</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">sa</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ul>
+<li><code>stop_flag</code> ma typ <code>volatile sig_atomic_t</code> – bezpieczny zapis w handlerze.</li>
+<li>Każda pętla procesu to <code>while (!stop_flag) { ... }</code>.</li>
+<li><code>sa_flags = 0</code> (bez <code>SA_RESTART</code>): sygnał przerywa <code>sem_wait</code>, <code>mq_receive</code>, <code>sleep</code>, <code>recvfrom</code>
+  (zwracają −1, <code>errno = EINTR</code>), więc proces od razu wraca do pętli i widzi flagę.</li>
+<li>Dzieci ignorują Ctrl+C, bo trafia on do wszystkich procesów w terminalu. Zamykaniem steruje nadzorca.</li>
+</ul>
+<p><strong>Dlaczego flaga, a nie natychmiastowe zakończenie?</strong> Proces kończy bieżący obieg pętli (nie ginie
+w środku sekcji krytycznej, trzymając semafor) i ustawia <strong>stan bezpieczny</strong>, np. P2 –
+<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p2_grid.c#L52">src/p2_grid.c:52</a>:</p>
+<div class="code"><pre><span></span><code><span class="n">lock_state</span><span class="p">();</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">gcb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">unlock_state</span><span class="p">();</span><span class="w">     </span><span class="cm">/* stan bezpieczny */</span>
+</code></pre></div>
+
+<h2 id="kto-wysya-sygnay">Kto wysyła sygnały</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kto → do kogo</th>
+<th>Po co</th>
+<th>Kod</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P8 → nadzorca</td>
+<td><code>shutdown</code></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L179">src/p8_admin.c:179</a></td>
+</tr>
+<tr>
+<td>P8 → proces</td>
+<td><code>restart &lt;proces&gt;</code></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L125">src/p8_admin.c:125</a></td>
+</tr>
+<tr>
+<td>nadzorca → dzieci</td>
+<td>zamykanie systemu</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/supervisor.c#L126">src/supervisor.c:126</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sciezka-shutdown">Ścieżka <code>shutdown</code></h2>
+<ol>
+<li><code>pvctl shutdown</code> → P8 → <code>kill(nadzorca, SIGTERM)</code>.</li>
+<li>Nadzorca: handler ustawia <code>stop_flag</code>, <code>sleep(1)</code> zostaje przerwany, pętla się kończy.</li>
+<li>Nadzorca: <code>mode = SHUTDOWN</code>, <code>SIGTERM</code> do każdego dziecka.</li>
+<li>Dzieci kończą pętle i ustawiają stany bezpieczne (falowniki OFF, GCB = 0, STOW, wentylacja OFF); P6 zapisuje energię.</li>
+<li>Nadzorca: <code>while (wait(NULL) &gt; 0);</code> – czeka na wszystkie dzieci, potem <code>ipc_destroy()</code>.</li>
+</ol>
+<h2 id="pytania">Pytania</h2>
+<ul>
+<li><em>Co robicie w handlerze?</em> – tylko ustawiamy flagę.</li>
+<li><em>SIGTERM vs SIGKILL?</em> – SIGTERM można obsłużyć i posprzątać; SIGKILL zabija od razu (np. z zajętym semaforem).</li>
+<li><em>Po co brak <code>SA_RESTART</code>?</em> – żeby sygnał przerwał czekanie w <code>sem_wait</code> / <code>mq_receive</code> i proces mógł się zakończyć.</li>
+</ul>
+    </article>
+    <footer class="pager"><a class="prev" href="06_kolejki_komunikatow.html">← 6. Kolejki komunikatów POSIX</a><a class="next" href="08_zakleszczenie.html">8. Zakleszczenie (deadlock) →</a></footer>
+  </main>
+</div>
+</body>
+</html>

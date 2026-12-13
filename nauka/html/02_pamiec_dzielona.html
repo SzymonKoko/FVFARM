@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Pamięć dzielona POSIX – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html" aria-current="page">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="2-pamiec-dzielona-posix">2. Pamięć dzielona POSIX</h1>
+<h2 id="teoria">Teoria</h2>
+<p>Procesy mają osobne przestrzenie adresowe. <strong>Pamięć dzielona</strong> to obszar zmapowany do kilku
+procesów naraz – zapis jednego od razu widzą inne. Najszybszy mechanizm IPC, ale <strong>bez żadnej
+synchronizacji</strong> – tę zapewniają semafory.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Krok</th>
+<th>Funkcja</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>utwórz / otwórz obiekt</td>
+<td><code>shm_open("/nazwa", O_CREAT \| O_RDWR, 0600)</code> → deskryptor</td>
+</tr>
+<tr>
+<td>ustaw rozmiar</td>
+<td><code>ftruncate(fd, rozmiar)</code> (nowy obiekt ma 0 B)</td>
+</tr>
+<tr>
+<td>podłącz do pamięci procesu</td>
+<td><code>mmap(NULL, rozmiar, PROT_READ \| PROT_WRITE, MAP_SHARED, fd, 0)</code> → wskaźnik</td>
+</tr>
+<tr>
+<td>odłącz</td>
+<td><code>munmap(ptr, rozmiar)</code></td>
+</tr>
+<tr>
+<td>usuń z systemu</td>
+<td><code>shm_unlink("/nazwa")</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>W Linuksie obiekt widać jako plik <code>/dev/shm/pv_shm</code>.</p>
+<h2 id="w-projekcie">W projekcie</h2>
+<h3 id="tworzenie-nadzorca-srccommonc42">Tworzenie (nadzorca) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L42">src/common.c:42</a></h3>
+<div class="code"><pre><span></span><code><span class="cm">/* 1. pamięć dzielona: shm_open -&gt; ftruncate -&gt; mmap */</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm_open</span><span class="p">(</span><span class="n">SHM_NAME</span><span class="p">,</span><span class="w"> </span><span class="n">O_CREAT</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">O_RDWR</span><span class="p">,</span><span class="w"> </span><span class="mo">0600</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fd</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">perror</span><span class="p">(</span><span class="s">"shm_open"</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ftruncate</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">pv_shm_t</span><span class="p">))</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">perror</span><span class="p">(</span><span class="s">"ftruncate"</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="n">shm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mmap</span><span class="p">(</span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">pv_shm_t</span><span class="p">),</span><span class="w"> </span><span class="n">PROT_READ</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">PROT_WRITE</span><span class="p">,</span><span class="w"> </span><span class="n">MAP_SHARED</span><span class="p">,</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">shm</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">MAP_FAILED</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">perror</span><span class="p">(</span><span class="s">"mmap"</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">);</span>
+</code></pre></div>
+
+<p>Cała pamięć to jedna struktura C <code>pv_shm_t</code>, więc używamy jej zwyczajnie: <code>shm-&gt;gcb = 1;</code>.
+Po <code>mmap</code> deskryptor można zamknąć – mapowanie zostaje.</p>
+<h3 id="co-jest-w-srodku-includepvh119">Co jest w środku – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/include/pv.h#L119">include/pv.h:119</a></h3>
+<div class="code"><pre><span></span><code><span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">pid_t</span><span class="w">       </span><span class="n">supervisor_pid</span><span class="p">;</span><span class="w">   </span><span class="cm">/* stałe - ustawiane przed fork()  */</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">         </span><span class="n">time_scale</span><span class="p">;</span>
+
+<span class="w">    </span><span class="cm">/* --- chronione semaforem SEM_STATE (lock_state/unlock_state) --- */</span>
+<span class="w">    </span><span class="kt">float</span><span class="w">       </span><span class="n">meas</span><span class="p">[</span><span class="n">S_COUNT</span><span class="p">];</span><span class="w">    </span><span class="cm">/* pomiary                  (pisze P1) */</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">         </span><span class="n">meas_ok</span><span class="p">[</span><span class="n">S_COUNT</span><span class="p">];</span><span class="w"> </span><span class="cm">/* 1 = pomiar poprawny      (pisze P1) */</span>
+<span class="w">    </span><span class="n">sys_mode_t</span><span class="w">  </span><span class="n">mode</span><span class="p">;</span><span class="w">             </span><span class="cm">/* tryb systemu             (pisze P8) */</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">         </span><span class="n">gcb</span><span class="p">;</span><span class="w">              </span><span class="cm">/* stycznik 0/1             (pisze P2) */</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="w">    </span><span class="n">proc_info_t</span><span class="w"> </span><span class="n">proc</span><span class="p">[</span><span class="n">P_COUNT</span><span class="p">];</span><span class="w">    </span><span class="cm">/* tablica procesów     (nadzorca)     */</span>
+
+<span class="w">    </span><span class="cm">/* --- semafory NIENAZWANE umieszczone w pamięci dzielonej --- */</span>
+<span class="w">    </span><span class="n">sem_t</span><span class="w">       </span><span class="n">notify</span><span class="p">[</span><span class="n">P_COUNT</span><span class="p">];</span>
+<span class="w">    </span><span class="n">ring_t</span><span class="w">      </span><span class="n">ring</span><span class="p">;</span><span class="w">             </span><span class="cm">/* bufor producent-konsument            */</span>
+<span class="p">}</span><span class="w"> </span><span class="n">pv_shm_t</span><span class="p">;</span>
+</code></pre></div>
+
+<p>Przy każdym polu jest napisane, kto je zmienia – każde pole ma <strong>jednego pisarza</strong>.</p>
+<h3 id="doaczenie-programu-zewnetrznego-pvsim-srccommonc82">Dołączenie programu zewnętrznego (pvsim) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L82">src/common.c:82</a></h3>
+<div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm_open</span><span class="p">(</span><span class="n">SHM_NAME</span><span class="p">,</span><span class="w"> </span><span class="n">O_RDWR</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">          </span><span class="cm">/* bez O_CREAT - musi istnieć */</span>
+<span class="p">...</span>
+<span class="n">shm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mmap</span><span class="p">(</span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">pv_shm_t</span><span class="p">),</span><span class="w"> </span><span class="n">PROT_READ</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">PROT_WRITE</span><span class="p">,</span><span class="w"> </span><span class="n">MAP_SHARED</span><span class="p">,</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</code></pre></div>
+
+<p><code>pvsim</code> nie jest dzieckiem nadzorcy, więc otwiera obiekt po nazwie.</p>
+<h3 id="usuwanie-srccommonc93">Usuwanie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/common.c#L93">src/common.c:93</a></h3>
+<p><code>munmap()</code> + <code>shm_unlink()</code> – nadzorca robi to na końcu, zgodnie z wymaganiem „proces główny
+inicjalizuje pamięć dzieloną i przed zakończeniem usuwa obiekty systemowe”.</p>
+<h2 id="pytania">Pytania</h2>
+<ul>
+<li><em>Czym różni się <code>shm_open</code> od <code>mmap</code>?</em> – <code>shm_open</code> tworzy obiekt (jak plik), <code>mmap</code> „wkłada” go do pamięci procesu.</li>
+<li><em>Po co <code>ftruncate</code>?</em> – nowy obiekt ma rozmiar 0.</li>
+<li><em><code>MAP_SHARED</code> vs <code>MAP_PRIVATE</code>?</em> – przy <code>MAP_PRIVATE</code> każdy proces miałby prywatną kopię zmian.</li>
+<li><em>Czy pamięć dzielona jest synchronizowana?</em> – nie, dlatego używamy semaforów.</li>
+<li><em>Dlaczego w strukturze nie ma wskaźników?</em> – adres ważny w jednym procesie nie musi nic znaczyć w innym.</li>
+</ul>
+    </article>
+    <footer class="pager"><a class="prev" href="01_procesy.html">← 1. Procesy – fork, waitpid, zombie, tablica procesów</a><a class="next" href="03_semafory.html">3. Semafory POSIX →</a></footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html" aria-current="page">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="10-kryptografia-gotowe-biblioteki-openssl-i-libcrypt">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</h1>
+<p>Nie piszemy własnych algorytmów kryptograficznych – to łatwo zrobić źle. Używamy sprawdzonych bibliotek:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Zadanie</th>
+<th>Narzędzie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hash hasła administratora</td>
+<td><code>openssl passwd -6</code> (tworzenie), <code>crypt()</code> z <strong>libcrypt</strong> (sprawdzanie)</td>
+</tr>
+<tr>
+<td>klucz dla czujników sieciowych</td>
+<td><code>openssl rand -out pvfarm.key 32</code></td>
+</tr>
+<tr>
+<td>podpis pakietów UDP</td>
+<td><code>HMAC(EVP_sha256(), ...)</code> z <strong>OpenSSL</strong> (libcrypto)</td>
+</tr>
+<tr>
+<td>porównanie podpisów</td>
+<td><code>CRYPTO_memcmp()</code> z OpenSSL</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="pojecia">Pojęcia</h2>
+<ul>
+<li><strong>Funkcja skrótu (hash)</strong> – z dowolnych danych robi krótki „odcisk”. Jednokierunkowa: z hasha nie
+  da się odtworzyć hasła. Hasła się <strong>haszuje</strong>, nie szyfruje.</li>
+<li><strong>Sól</strong> – losowy ciąg dodawany do hasła przed haszowaniem i zapisywany obok hasha. Te same hasła
+  dają różne hashe, a gotowe tablice hashy (rainbow tables) przestają działać.</li>
+<li><strong>SHA-512-crypt (<code>$6$</code>)</strong> – format haseł z <code>/etc/shadow</code> w Linuksie: <code>$6$sól$hash</code>, z tysiącami rund
+  haszowania (spowalnia zgadywanie).</li>
+<li><strong>HMAC</strong> – podpis wiadomości tajnym kluczem. Kto nie zna klucza, nie podrobi podpisu, a każda
+  zmiana treści psuje podpis. Daje <strong>autentyczność i integralność</strong>, nie poufność (nie szyfruje).</li>
+<li><strong>Porównanie w stałym czasie</strong> – <code>memcmp</code> kończy przy pierwszej różnicy, więc po czasie odpowiedzi
+  można by zgadywać podpis bajt po bajcie. <code>CRYPTO_memcmp</code> zawsze porównuje wszystko.</li>
+</ul>
+<h2 id="1-logowanie-administratora">1. Logowanie administratora</h2>
+<p>Tworzenie konta (<code>make setup</code>):</p>
+<div class="code"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s2">"admin:</span><span class="k">$(</span>openssl<span class="w"> </span>passwd<span class="w"> </span>-6<span class="w"> </span><span class="s1">'tajne_haslo'</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span>&gt;<span class="w"> </span>pvfarm.cred
+</code></pre></div>
+
+<p>Plik wygląda tak (sól jest losowa przy każdym wywołaniu):</p>
+<div class="code"><pre><span></span><code>admin:$6$Zt2iN0k1ydvBEQJm$9n1Hq...dlugi_hash...
+</code></pre></div>
+
+<p>Sprawdzanie w P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L43">src/p8_admin.c:43</a>:</p>
+<div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">check_password</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">user</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">pass</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">strcmp</span><span class="p">(</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="cm">/* crypt() bierze algorytm i sól z zapisanego hasha i liczy hash podanego hasła */</span>
+<span class="w">        </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crypt</span><span class="p">(</span><span class="n">pass</span><span class="p">,</span><span class="w"> </span><span class="n">hash</span><span class="p">);</span>
+<span class="w">        </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">strcmp</span><span class="p">(</span><span class="n">h</span><span class="p">,</span><span class="w"> </span><span class="n">hash</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><code>crypt(hasło, zapisany_hash)</code> odczytuje z zapisanego hasha algorytm (<code>$6$</code>) i sól, liczy hash
+podanego hasła tą samą metodą. Jeśli wynik jest identyczny, hasło jest poprawne. Hasło nigdzie nie
+jest zapisane.</p>
+<p>Dodatkowo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p8_admin.c#L133">src/p8_admin.c:133</a>:
+- bez zalogowania P8 odrzuca polecenia („najpierw: login”),
+- błędne hasło → zdarzenie WARN w dzienniku i <code>sleep(1)</code> (utrudnia zgadywanie),
+- komunikat „błędny login <strong>lub</strong> hasło” nie zdradza, czy użytkownik istnieje,
+- <code>pvctl</code> czyta hasło funkcją <code>getpass()</code> – bez wyświetlania na ekranie (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/tools/pvctl.c#L43">tools/pvctl.c:43</a>).</p>
+<h2 id="2-podpis-pakietow-udp-hmac-sha256-z-openssl">2. Podpis pakietów UDP – HMAC-SHA256 z OpenSSL</h2>
+<p>Nadawca (<code>pvsim</code>) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/tools/pvsim.c#L133">tools/pvsim.c:133</a>:</p>
+<div class="code"><pre><span></span><code><span class="n">HMAC</span><span class="p">(</span><span class="n">EVP_sha256</span><span class="p">(),</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span>
+<span class="w">     </span><span class="n">offsetof</span><span class="p">(</span><span class="n">udp_packet_t</span><span class="p">,</span><span class="w"> </span><span class="n">mac</span><span class="p">),</span><span class="w"> </span><span class="n">pkt</span><span class="p">.</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">);</span>
+</code></pre></div>
+
+<p>Odbiorca (P9) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p9_netgw.c#L47">src/p9_netgw.c:47</a>:</p>
+<div class="code"><pre><span></span><code><span class="cm">/* weryfikacja podpisu HMAC-SHA256 (OpenSSL) */</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">mac</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">mac_len</span><span class="p">;</span>
+<span class="n">HMAC</span><span class="p">(</span><span class="n">EVP_sha256</span><span class="p">(),</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span>
+<span class="w">     </span><span class="n">offsetof</span><span class="p">(</span><span class="n">udp_packet_t</span><span class="p">,</span><span class="w"> </span><span class="n">mac</span><span class="p">),</span><span class="w"> </span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">mac_len</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">CRYPTO_memcmp</span><span class="p">(</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="n">pkt</span><span class="p">.</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">   </span><span class="cm">/* porównanie w stałym czasie */</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="w">    </span><span class="k">continue</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Odbiorca liczy podpis jeszcze raz tym samym kluczem i porównuje z otrzymanym. Pakiet zmieniony
+po drodze albo wysłany przez kogoś bez klucza zostaje odrzucony.</p>
+<p>Pokaz:</p>
+<div class="code"><pre><span></span><code>openssl<span class="w"> </span>rand<span class="w"> </span>-out<span class="w"> </span>fake.key<span class="w"> </span><span class="m">32</span>
+./bin/pvsim<span class="w"> </span>-u<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>-k<span class="w"> </span>fake.key
+<span class="c1"># log pvfarm: [netgw] ODRZUCONO pakiet z 127.0.0.1 - błędny podpis HMAC</span>
+</code></pre></div>
+
+<h2 id="ograniczenia-uczciwie-na-obronie">Ograniczenia (uczciwie na obronie)</h2>
+<ul>
+<li>UDP jest <strong>podpisany, ale nie szyfrowany</strong> – podsłuch widzi wartości. Pełne rozwiązanie: <strong>DTLS</strong>
+  (TLS dla UDP, też jest w OpenSSL), ale wymaga certyfikatów i jest bardziej złożone.</li>
+<li>Brak ochrony przed <strong>powtórzeniem</strong> pakietu (replay) – można by dodać numer kolejny.</li>
+<li>Hasło idzie lokalną kolejką bez szyfrowania; chroni ją prawo dostępu 0600.</li>
+</ul>
+<h2 id="pytania">Pytania</h2>
+<ul>
+<li><em>Jak przechowujecie hasło?</em> – jako hash SHA-512-crypt z losową solą (format <code>/etc/shadow</code>), utworzony <code>openssl passwd -6</code>.</li>
+<li><em>Jak je sprawdzacie?</em> – <code>crypt(podane_hasło, zapisany_hash)</code> i porównanie wyniku z zapisanym hashem.</li>
+<li><em>Po co sól?</em> – te same hasła mają różne hashe, gotowe tablice nie działają.</li>
+<li><em>Czym HMAC różni się od zwykłego hasha?</em> – zwykły hash policzy każdy, HMAC wymaga tajnego klucza.</li>
+<li><em>Dlaczego nie własna implementacja?</em> – kryptografię łatwo zepsuć; biblioteki są przetestowane i utrzymywane.</li>
+</ul>
+    </article>
+    <footer class="pager"><a class="prev" href="09_siec_udp.html">← 9. Sieć – czujniki przez UDP (opcja)</a><a class="next" href="11_algorytm_sterowania.html">11. Algorytm sterowania →</a></footer>
+  </main>
+</div>
+</body>
+</html>

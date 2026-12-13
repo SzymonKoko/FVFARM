@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Zakleszczenie (deadlock) – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html" aria-current="page">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="8-zakleszczenie-deadlock">8. Zakleszczenie (deadlock)</h1>
+<h2 id="teoria">Teoria</h2>
+<p>Zakleszczenie – procesy czekają na siebie nawzajem i żaden nie może ruszyć.
+A trzyma S1 i czeka na S2, B trzyma S2 i czeka na S1.</p>
+<p><strong>Warunki Coffmana</strong> (muszą zajść wszystkie cztery):
+1. wzajemne wykluczanie – zasób ma naraz tylko jeden proces,
+2. trzymanie i oczekiwanie – proces trzyma zasób i czeka na następny,
+3. brak wywłaszczania – zasobu nie da się odebrać,
+4. czekanie cykliczne – cykl „kto na kogo czeka”.</p>
+<p>Żeby zapobiec, wystarczy złamać jeden z nich.</p>
+<p><strong>Zagłodzenie</strong> to co innego: system działa, ale jeden proces ciągle przegrywa i czeka.</p>
+<h2 id="gdzie-u-nas-mogoby-wystapic-i-jak-zapobiegamy">Gdzie u nas mogłoby wystąpić i jak zapobiegamy</h2>
+<h3 id="1-kolejnosc-semaforow-w-buforze-srcringc17">1. Kolejność semaforów w buforze – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/ring.c#L17">src/ring.c:17</a></h3>
+<p>Błędnie:</p>
+<div class="code"><pre><span></span><code><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">);</span><span class="w">   </span><span class="c1">// zajmij bufor</span>
+<span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">empty</span><span class="p">);</span><span class="w">   </span><span class="c1">// bufor pełny -&gt; śpij, TRZYMAJĄC mutex</span>
+</code></pre></div>
+
+<p>Konsument nie wejdzie po element (czeka na mutex), więc nikt nie zwolni miejsca.</p>
+<p>U nas najpierw <code>empty</code>/<code>full</code> (nic nie trzymamy), dopiero potem krótki <code>mutex</code>, w którym nie ma
+żadnego czekania. Łamiemy warunek „trzymanie i oczekiwanie”.</p>
+<h3 id="2-dwa-zamki-pv_state-i-ringmutex">2. Dwa zamki: <code>/pv_state</code> i <code>ring.mutex</code></h3>
+<p>Nigdy nie trzymamy obu naraz. P1 najpierw kończy <code>ring_get()</code> (mutex bufora zwolniony), dopiero
+potem robi <code>lock_state()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p1_sensors.c#L15">src/p1_sensors.c:15</a> i
+<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p1_sensors.c#L27">src/p1_sensors.c:27</a>. Nie ma cyklu.</p>
+<h3 id="3-jeden-semafor-na-cay-stan">3. Jeden semafor na cały stan</h3>
+<p>Z jednym zasobem nie da się zbudować cyklu. Cena to mniejsza równoległość, ale sekcje są krótkie.</p>
+<h3 id="4-brak-czekania-w-sekcji-krytycznej">4. Brak czekania w sekcji krytycznej</h3>
+<p>W sekcjach są tylko przypisania. <code>send_event</code>, <code>printf</code> i reszta są <strong>po</strong> <code>unlock_state()</code>.
+Dodatkowo <code>mq_send</code> zdarzeń ma <code>O_NONBLOCK</code>.</p>
+<h3 id="5-proces-zabity-wewnatrz-sekcji-krytycznej">5. Proces zabity wewnątrz sekcji krytycznej</h3>
+<p>Jeśli proces dostanie <code>SIGKILL</code>, trzymając <code>/pv_state</code>, semafor nigdy nie zostanie zwolniony
+i reszta systemu stanie. Dlatego zatrzymujemy procesy sygnałem <code>SIGTERM</code> z flagą: proces kończy
+pętlę poza sekcją krytyczną.</p>
+<h2 id="pytania">Pytania</h2>
+<ul>
+<li><em>Warunki Coffmana?</em> – wykluczanie, trzymanie i oczekiwanie, brak wywłaszczania, czekanie cykliczne.</li>
+<li><em>Czy u Was może wystąpić zakleszczenie?</em> – przy poprawnej kolejności nie: jeden zamek stanu, nigdy dwa zamki naraz, najpierw semafor zliczający, potem mutex. Ryzyko: <code>kill -9</code> procesu w sekcji krytycznej.</li>
+<li><em>Co przy odwrotnej kolejności w buforze?</em> – zakleszczenie przy pełnym buforze.</li>
+</ul>
+    </article>
+    <footer class="pager"><a class="prev" href="07_sygnaly.html">← 7. Sygnały</a><a class="next" href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja) →</a></footer>
+  </main>
+</div>
+</body>
+</html>

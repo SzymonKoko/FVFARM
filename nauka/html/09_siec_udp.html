@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Sieć – czujniki przez UDP (opcja) – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html" aria-current="page">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="9-siec-czujniki-przez-udp-opcja">9. Sieć – czujniki przez UDP (opcja)</h1>
+<h2 id="teoria">Teoria</h2>
+<p><strong>Gniazdo (socket)</strong> – punkt końcowy komunikacji sieciowej (adres IP + port).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>TCP</th>
+<th>UDP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>połączenie</td>
+<td>tak</td>
+<td>nie</td>
+</tr>
+<tr>
+<td>gwarancja dostarczenia</td>
+<td>tak (retransmisje)</td>
+<td>nie</td>
+</tr>
+<tr>
+<td>opóźnienie</td>
+<td>zmienne</td>
+<td>małe</td>
+</tr>
+<tr>
+<td>wiadomości</td>
+<td>strumień bajtów</td>
+<td>osobne datagramy</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Dlaczego UDP dla czujników?</strong> Pomiary są cykliczne: zgubiony pomiar zastąpi następny za 0,5 s.
+Ponowne wysyłanie starego pomiaru (TCP) tylko opóźniałoby nowe dane.</p>
+<div class="code"><pre><span></span><code>P9 netgw (odbiorca)              pvsim -u (nadawca)
+socket(AF_INET, SOCK_DGRAM)      socket(AF_INET, SOCK_DGRAM)
+bind(0.0.0.0:5555)
+recvfrom()   ◀──── datagram ──── sendto(IP:5555)
+</code></pre></div>
+
+<p><code>htonl()</code> / <code>ntohl()</code> – zamiana kolejności bajtów na sieciową i z powrotem (różne procesory
+zapisują liczby różnie).</p>
+<h2 id="w-projekcie">W projekcie</h2>
+<p><code>pvfarm -u</code> uruchamia P9, który odbiera datagramy i wkłada je do <strong>tego samego bufora</strong> co <code>pvsim</code>.
+Dla P1 nic się nie zmienia – transport jest oddzielony od sterowania.</p>
+<p>Pakiet – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/include/pv.h#L165">include/pv.h:165</a>:</p>
+<div class="code"><pre><span></span><code><span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">__attribute__</span><span class="p">((</span><span class="n">packed</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w">  </span><span class="n">sensor</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w">          </span><span class="cm">/* float jako 32 bity, htonl */</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w">  </span><span class="n">mac</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span><span class="w">        </span><span class="cm">/* HMAC-SHA256 (OpenSSL) z pól powyżej */</span>
+<span class="p">}</span><span class="w"> </span><span class="n">udp_packet_t</span><span class="p">;</span>
+</code></pre></div>
+
+<p><code>packed</code> – bez pustych bajtów między polami, układ identyczny u nadawcy i odbiorcy.</p>
+<p>Odbiorca – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p9_netgw.c#L28">src/p9_netgw.c:28</a>:</p>
+<div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">sock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span><span class="w"> </span><span class="n">SOCK_DGRAM</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr_in</span><span class="w"> </span><span class="n">addr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">};</span>
+<span class="n">addr</span><span class="p">.</span><span class="n">sin_family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AF_INET</span><span class="p">;</span>
+<span class="n">addr</span><span class="p">.</span><span class="n">sin_addr</span><span class="p">.</span><span class="n">s_addr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">htonl</span><span class="p">(</span><span class="n">INADDR_ANY</span><span class="p">);</span>
+<span class="n">addr</span><span class="p">.</span><span class="n">sin_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">htons</span><span class="p">(</span><span class="n">UDP_PORT</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">bind</span><span class="p">(</span><span class="n">sock</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">addr</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">addr</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="p">...</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">recvfrom</span><span class="p">(</span><span class="n">sock</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">pkt</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">from</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">pkt</span><span class="p">)</span>
+<span class="w">    </span><span class="k">continue</span><span class="p">;</span><span class="w">                              </span><span class="cm">/* przerwane sygnałem / zły rozmiar */</span>
+</code></pre></div>
+
+<p>Nadawca – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/tools/pvsim.c#L126">tools/pvsim.c:126</a>:</p>
+<div class="code"><pre><span></span><code><span class="n">pkt</span><span class="p">.</span><span class="n">sensor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint8_t</span><span class="p">)</span><span class="n">s</span><span class="p">;</span>
+<span class="n">pkt</span><span class="p">.</span><span class="n">value</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">htonl</span><span class="p">(</span><span class="n">bits</span><span class="p">);</span>
+<span class="n">HMAC</span><span class="p">(</span><span class="n">EVP_sha256</span><span class="p">(),</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span>
+<span class="w">     </span><span class="n">offsetof</span><span class="p">(</span><span class="n">udp_packet_t</span><span class="p">,</span><span class="w"> </span><span class="n">mac</span><span class="p">),</span><span class="w"> </span><span class="n">pkt</span><span class="p">.</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">);</span>
+<span class="n">sendto</span><span class="p">(</span><span class="n">sock</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">pkt</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">sockaddr</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">dst</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">dst</span><span class="p">);</span>
+</code></pre></div>
+
+<p>Podpis HMAC – w <a href="10_kryptografia.html">10_kryptografia.html</a>.</p>
+<h2 id="konfiguracja">Konfiguracja</h2>
+<p>UDP/IPv4, port 5555, nasłuch na wszystkich interfejsach, 20 datagramów/s, klucz <code>pvfarm.key</code>
+po obu stronach. Na dwóch komputerach: skopiować <code>pvfarm.key</code>, uruchomić <code>pvsim -u &lt;IP_serwera&gt;</code>,
+w zaporze otworzyć UDP 5555. Podgląd ruchu: <code>sudo tcpdump -i lo udp port 5555 -X</code>.</p>
+<h2 id="pytania">Pytania</h2>
+<ul>
+<li><em>Dlaczego UDP?</em> – cykliczne pomiary, ważna świeżość, małe opóźnienie.</li>
+<li><em>Co, gdy pakiet zginie?</em> – następny przyjdzie za 0,5 s.</li>
+<li><em>Co robi <code>bind</code>?</em> – przypisuje gniazdu port, na którym odbiera.</li>
+<li><em>Po co <code>htonl</code>?</em> – jednolita kolejność bajtów w sieci.</li>
+</ul>
+    </article>
+    <footer class="pager"><a class="prev" href="08_zakleszczenie.html">← 8. Zakleszczenie (deadlock)</a><a class="next" href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt →</a></footer>
+  </main>
+</div>
+</body>
+</html>

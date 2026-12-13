@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Producent–konsument – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html" aria-current="page">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/ee4c0bef18d0c822007173c6ee57fce741e9e6a2">ee4c0be</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="5-producentkonsument">5. Producent–konsument</h1>
+<h2 id="teoria">Teoria</h2>
+<p>Producent tworzy dane, konsument je zużywa, między nimi bufor o pojemności N:
+1. konsument nie może brać z pustego bufora,
+2. producent nie może pisać do pełnego (nie nadpisuje danych),
+3. operacje na buforze nie mogą się przeplatać.</p>
+<p>Klasyczne rozwiązanie – trzy semafory:</p>
+<div class="code"><pre><span></span><code>PRODUCENT                      KONSUMENT
+sem_wait(empty)                sem_wait(full)
+sem_wait(mutex)                sem_wait(mutex)
+  buf[in] = x; in++              x = buf[out]; out++
+sem_post(mutex)                sem_post(mutex)
+sem_post(full)                 sem_post(empty)
+</code></pre></div>
+
+<p><strong>Bufor cykliczny:</strong> tablica N elementów, indeksy <code>in</code> i <code>out</code> zawijane modulo N.</p>
+<p>Zaleta względem „jednej zmiennej w pamięci”: <strong>żaden komunikat nie ginie</strong>, konsument dostaje
+wszystkie po kolei, a nikt nie czeka aktywnie.</p>
+<h2 id="w-projekcie">W projekcie</h2>
+<div class="code"><pre><span></span><code>pvsim (producent)  ──┐
+                     ├──▶  bufor 16 komunikatów w /pv_shm  ──▶  P1 sensors (konsument)
+P9 netgw (producent) ┘
+</code></pre></div>
+
+<p>Bufor – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/include/pv.h#L76">include/pv.h:76</a>:</p>
+<div class="code"><pre><span></span><code><span class="cp">#define RING_SIZE 16</span>
+
+<span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">sem_t</span><span class="w"> </span><span class="n">mutex</span><span class="p">;</span><span class="w">             </span><span class="cm">/* binarny (1): wyłączny dostęp do bufora   */</span>
+<span class="w">    </span><span class="n">sem_t</span><span class="w"> </span><span class="n">empty</span><span class="p">;</span><span class="w">             </span><span class="cm">/* zliczający (16): liczba wolnych miejsc   */</span>
+<span class="w">    </span><span class="n">sem_t</span><span class="w"> </span><span class="n">full</span><span class="p">;</span><span class="w">              </span><span class="cm">/* zliczający (0): liczba elementów         */</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">   </span><span class="n">in</span><span class="p">;</span><span class="w">                </span><span class="cm">/* indeks zapisu (producent)                */</span>
+<span class="w">    </span><span class="kt">int</span><span class="w">   </span><span class="n">out</span><span class="p">;</span><span class="w">               </span><span class="cm">/* indeks odczytu (konsument)               */</span>
+<span class="w">    </span><span class="n">sensor_frame_t</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="n">RING_SIZE</span><span class="p">];</span>
+<span class="p">}</span><span class="w"> </span><span class="n">ring_t</span><span class="p">;</span>
+</code></pre></div>
+
+<p>Implementacja – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/ring.c#L17">src/ring.c:17</a>:</p>
+<div class="code"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">ring_put</span><span class="p">(</span><span class="n">ring_t</span><span class="w"> </span><span class="o">*</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">sensor_frame_t</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">empty</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w">          </span><span class="cm">/* czekaj na wolne miejsce     */</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w">                          </span><span class="cm">/* przerwane sygnałem          */</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">errno</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">EINTR</span><span class="p">)</span>
+<span class="w">        </span><span class="p">;</span><span class="w">                                   </span><span class="cm">/* wejście do sekcji krytycznej */</span>
+
+<span class="w">    </span><span class="n">r</span><span class="o">-&gt;</span><span class="n">buf</span><span class="p">[</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">in</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">;</span>
+<span class="w">    </span><span class="n">r</span><span class="o">-&gt;</span><span class="n">in</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">in</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">RING_SIZE</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">);</span><span class="w">                    </span><span class="cm">/* wyjście z sekcji krytycznej */</span>
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">full</span><span class="p">);</span><span class="w">                     </span><span class="cm">/* +1 element                  */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">ring_get</span><span class="p">(</span><span class="n">ring_t</span><span class="w"> </span><span class="o">*</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">sensor_frame_t</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">full</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w">           </span><span class="cm">/* czekaj na element           */</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">errno</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">EINTR</span><span class="p">)</span>
+<span class="w">        </span><span class="p">;</span>
+
+<span class="w">    </span><span class="o">*</span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="o">-&gt;</span><span class="n">buf</span><span class="p">[</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">out</span><span class="p">];</span>
+<span class="w">    </span><span class="n">r</span><span class="o">-&gt;</span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">out</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">RING_SIZE</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">);</span>
+<span class="w">    </span><span class="n">sem_post</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">empty</span><span class="p">);</span><span class="w">                    </span><span class="cm">/* +1 wolne miejsce            */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>Producent – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/tools/pvsim.c#L137">tools/pvsim.c:137</a>: <code>ring_put(&amp;shm-&gt;ring, &amp;f);</code>
+Drugi producent – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p9_netgw.c#L62">src/p9_netgw.c:62</a>.
+Konsument – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/ee4c0bef18d0c822007173c6ee57fce741e9e6a2/src/p1_sensors.c#L15">src/p1_sensors.c:15</a>: <code>if (ring_get(&amp;shm-&gt;ring, &amp;f) == -1) continue;</code></p>
+<p><strong>Dlaczego mutex jest potrzebny?</strong> Producentów może być dwóch naraz (<code>pvsim</code> i P9). Bez mutexa obaj
+mogliby odczytać ten sam <code>in</code> i zapisać komunikat w to samo miejsce.</p>
+<p><strong>Dlaczego ta kolejność (<code>empty</code>, potem <code>mutex</code>)?</strong> Odwrotnie przy pełnym buforze producent zająłby
+mutex i zasnął na <code>empty</code>; konsument czekałby na mutex, żeby zwolnić miejsce – <strong>zakleszczenie</strong>.</p>
+<h2 id="drugi-producentkonsument-kolejka-zdarzen">Drugi producent–konsument: kolejka zdarzeń</h2>
+<p>P1–P8 (producenci) → kolejka <code>/pv_events</code> → P7 (konsument). Tu bufor i synchronizację zapewnia
+jądro – patrz <a href="06_kolejki_komunikatow.html">06_kolejki_komunikatow.html</a>.</p>
+<h2 id="pokaz">Pokaz</h2>
+<div class="code"><pre><span></span><code><span class="nb">kill</span><span class="w"> </span>-STOP<span class="w"> </span>&lt;pid<span class="w"> </span>P1&gt;<span class="w">     </span><span class="c1"># konsument zatrzymany -&gt; bufor się zapełni, pvsim zaśnie na sem_wait(empty)</span>
+<span class="nb">kill</span><span class="w"> </span>-CONT<span class="w"> </span>&lt;pid<span class="w"> </span>P1&gt;<span class="w">     </span><span class="c1"># konsument rusza, producent też</span>
+</code></pre></div>
+
+<h2 id="pytania">Pytania</h2>
+<ul>
+<li><em>Po co trzy semafory?</em> – <code>empty</code> i <code>full</code> liczą miejsca/elementy (czekanie bez marnowania CPU), <code>mutex</code> chroni indeksy.</li>
+<li><em>Co, gdy producent jest szybszy?</em> – zapełni 16 miejsc i zaśnie, nic nie zostanie nadpisane.</li>
+<li><em>Co, gdy bufor jest pusty?</em> – konsument śpi w <code>sem_wait(full)</code>.</li>
+</ul>
+    </article>
+    <footer class="pager"><a class="prev" href="04_data_race.html">← 4. Data race i sekcja krytyczna</a><a class="next" href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX →</a></footer>
+  </main>
+</div>
+</body>
+</html>
