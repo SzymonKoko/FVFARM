@@ -29,8 +29,9 @@
       <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
   </nav>
   <main>
     <article>
@@ -49,7 +50,7 @@ być najwyżej jeden proces (wzajemne wykluczanie). Realizacja: semafor binarny.
 <p>To trzy kroki procesora: <strong>odczyt → dodanie → zapis</strong>.</p>
 <figure><a href="diagrams/data_race.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/data_race.svg" alt="Ten sam licznik++ w dwóch procesach: bez semafora zapis B nadpisuje zapis A, z semaforem sekcje idą po kolei" loading="lazy"></a><figcaption>Ten sam licznik++ w dwóch procesach: bez semafora zapis B nadpisuje zapis A, z semaforem sekcje idą po kolei</figcaption></figure>
 <p>Bez semafora jedno zwiększenie ginie. Z semaforem B czeka, aż A skończy całe „odczyt → dodanie → zapis”.</p>
-<h2 id="demonstracja-toolsrace_democ38">Demonstracja – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/race_demo.c#L38">tools/race_demo.c:38</a></h2>
+<h2 id="demonstracja-toolsrace_democ38">Demonstracja – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/race_demo.c#L38">tools/race_demo.c:38</a></h2>
 <div class="code"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fork</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ITER</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">safe</span><span class="p">)</span><span class="w"> </span><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">s</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">);</span><span class="w">     </span><span class="cm">/* wejście do sekcji krytycznej */</span>
@@ -70,6 +71,8 @@ tryb safe:   oczekiwano 4000000, otrzymano 4000000 -&gt; POPRAWNIE
 <p>Bez semafora ginie ponad połowa zwiększeń, i za każdym razem inna liczba. Z semaforem wynik
 jest dobry, ale program działa wolniej – dlatego sekcje krytyczne muszą być krótkie.</p>
 <h2 id="gdzie-mogby-wystapic-w-systemie">Gdzie mógłby wystąpić w systemie</h2>
+<p>W dokumentacji Etapu II to punkty: a) maska przyczyn, b) niespójny odczyt pomiarów, c) bufor
+czujników, d) licznik energii.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -106,7 +109,7 @@ jest dobry, ale program działa wolniej – dlatego sekcje krytyczne muszą być
 </tr>
 </tbody>
 </table></div>
-<h3 id="publikacja-pomiaru-p1-srcp1_sensorsc26">Publikacja pomiaru (P1) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p1_sensors.c#L26">src/p1_sensors.c:26</a></h3>
+<h3 id="publikacja-pomiaru-p1-srcp1_sensorsc26">Publikacja pomiaru (P1) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p1_sensors.c#L26">src/p1_sensors.c:26</a></h3>
 <div class="code"><pre><span></span><code><span class="cm">/* ---- sekcja krytyczna: publikacja pomiaru ---- */</span>
 <span class="n">lock_state</span><span class="p">();</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ok</span><span class="p">)</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">meas</span><span class="p">[</span><span class="n">f</span><span class="p">.</span><span class="n">sensor</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">value</span><span class="p">;</span>
@@ -115,7 +118,7 @@ jest dobry, ale program działa wolniej – dlatego sekcje krytyczne muszą być
 <span class="n">unlock_state</span><span class="p">();</span>
 </code></pre></div>
 
-<h3 id="maska-przyczyn-srccommonc123">Maska przyczyn – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/common.c#L123">src/common.c:123</a></h3>
+<h3 id="maska-przyczyn-srccommonc123">Maska przyczyn – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L123">src/common.c:123</a></h3>
 <div class="code"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">set_cond</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="n">bit</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">on</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="cm">/* odczyt-modyfikacja-zapis wspólnej maski -&gt; wolno tylko pod lock_state() */</span>
@@ -124,7 +127,7 @@ jest dobry, ale program działa wolniej – dlatego sekcje krytyczne muszą być
 <span class="p">}</span>
 </code></pre></div>
 
-<h3 id="krotka-sekcja-kopia-danych-p3-srcp3_inverterc27">Krótka sekcja: kopia danych (P3) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p3_inverter.c#L27">src/p3_inverter.c:27</a></h3>
+<h3 id="krotka-sekcja-kopia-danych-p3-srcp3_inverterc27">Krótka sekcja: kopia danych (P3) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p3_inverter.c#L27">src/p3_inverter.c:27</a></h3>
 <div class="code"><pre><span></span><code><span class="n">lock_state</span><span class="p">();</span>
 <span class="n">sys_mode_t</span><span class="w"> </span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">mode</span><span class="p">;</span>
 <span class="kt">int</span><span class="w"> </span><span class="n">gcb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">gcb</span><span class="p">,</span><span class="w"> </span><span class="n">day</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">daylight</span><span class="p">,</span><span class="w"> </span><span class="n">thermal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">thermal_level</span><span class="p">;</span>

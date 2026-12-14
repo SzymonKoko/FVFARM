@@ -29,8 +29,9 @@
       <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
   </nav>
   <main>
     <article>
@@ -65,7 +66,7 @@ akcję domyślną, zignorować sygnał (<code>SIG_IGN</code>) albo obsłużyć g
 </tbody>
 </table></div>
 <p>W handlerze wolno robić bardzo mało (np. nie <code>printf</code>). Najbezpieczniej: <strong>ustawić flagę</strong>.</p>
-<h2 id="w-projekcie-srccommonc147">W projekcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/common.c#L147">src/common.c:147</a></h2>
+<h2 id="w-projekcie-srccommonc147">W projekcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L147">src/common.c:147</a></h2>
 <div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">on_signal</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">sig</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">sig</span><span class="p">;</span>
@@ -96,7 +97,7 @@ akcję domyślną, zignorować sygnał (<code>SIG_IGN</code>) albo obsłużyć g
 </ul>
 <p><strong>Dlaczego flaga, a nie natychmiastowe zakończenie?</strong> Proces kończy bieżący obieg pętli (nie ginie
 w środku sekcji krytycznej, trzymając semafor) i ustawia <strong>stan bezpieczny</strong>, np. P2 –
-<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p2_grid.c#L52">src/p2_grid.c:52</a>:</p>
+<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p2_grid.c#L52">src/p2_grid.c:52</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">lock_state</span><span class="p">();</span><span class="w"> </span><span class="n">shm</span><span class="o">-&gt;</span><span class="n">gcb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">unlock_state</span><span class="p">();</span><span class="w">     </span><span class="cm">/* stan bezpieczny */</span>
 </code></pre></div>
 
@@ -113,17 +114,17 @@ w środku sekcji krytycznej, trzymając semafor) i ustawia <strong>stan bezpiecz
 <tr>
 <td>P8 → nadzorca</td>
 <td><code>shutdown</code></td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L197">src/p8_admin.c:197</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L197">src/p8_admin.c:197</a></td>
 </tr>
 <tr>
 <td>P8 → proces</td>
 <td><code>restart &lt;proces&gt;</code></td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L138">src/p8_admin.c:138</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L138">src/p8_admin.c:138</a></td>
 </tr>
 <tr>
 <td>nadzorca → dzieci</td>
 <td>zamykanie systemu</td>
-<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/supervisor.c#L126">src/supervisor.c:126</a></td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L126">src/supervisor.c:126</a></td>
 </tr>
 </tbody>
 </table></div>

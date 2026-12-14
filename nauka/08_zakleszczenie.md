@@ -53,8 +53,31 @@ Jeśli proces dostanie `SIGKILL`, trzymając `/pv_state`, semafor nigdy nie zost
 i reszta systemu stanie. Dlatego zatrzymujemy procesy sygnałem `SIGTERM` z flagą: proces kończy
 pętlę poza sekcją krytyczną.
 
+Na `SIGKILL` nie mamy obrony – to **znane ograniczenie** (jest w dokumentacji Etapu II). Rozwiązanie:
+zamiast semafora `pthread_mutex_t` w pamięci dzielonej z atrybutami `PTHREAD_PROCESS_SHARED` i
+`PTHREAD_MUTEX_ROBUST`. Gdy właściciel zginie, następny `pthread_mutex_lock()` zwraca `EOWNERDEAD`,
+proces naprawia stan i wywołuje `pthread_mutex_consistent()`. Semafor takiej informacji nie daje.
+
+### 6. Producent zewnętrzny czeka z limitem czasu
+
+`pvsim` nie jest częścią systemu – może działać dalej, gdy `pvfarm` się zamknie. Zwykły
+`sem_wait(empty)` na pełnym buforze czekałby wtedy w nieskończoność (nikt już nie zwolni miejsca).
+Dlatego `pvsim` używa `ring_put_timed()` (`sem_timedwait`, maks. 1 s) i sprawdza, czy nadzorca
+żyje – [tools/pvsim.c:158](../tools/pvsim.c#L158). Szczegóły w
+[05_producent_konsument.md](05_producent_konsument.md).
+
+### Podsumowanie – zasady z dokumentacji Etapu II
+
+1. W buforze najpierw `empty`/`full`, potem `mutex`.
+2. Proces nigdy nie trzyma dwóch semaforów naraz.
+3. Zdarzenia do P7 wysyłane po `unlock_state()` i bez blokowania (`O_NONBLOCK`).
+4. `pvsim` czeka na miejsce z limitem czasu.
+5. Handler sygnału tylko ustawia flagę; nadzorca niszczy semafory dopiero po `wait()` na wszystkie dzieci
+   ([src/supervisor.c:128](../src/supervisor.c#L128)).
+
 ## Pytania
 
 - *Warunki Coffmana?* – wykluczanie, trzymanie i oczekiwanie, brak wywłaszczania, czekanie cykliczne.
 - *Czy u Was może wystąpić zakleszczenie?* – przy poprawnej kolejności nie: jeden zamek stanu, nigdy dwa zamki naraz, najpierw semafor zliczający, potem mutex. Ryzyko: `kill -9` procesu w sekcji krytycznej.
+- *Jak to naprawić?* – robust mutex (`PTHREAD_MUTEX_ROBUST`): następny proces dostaje `EOWNERDEAD` i może przejąć zamek.
 - *Co przy odwrotnej kolejności w buforze?* – zakleszczenie przy pełnym buforze.

@@ -29,8 +29,9 @@
       <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
   </nav>
   <main>
     <article>
@@ -48,7 +49,7 @@ A trzyma S1 i czeka na S2, B trzyma S2 i czeka na S1.</p>
 <p>Żeby zapobiec, wystarczy złamać jeden z nich.</p>
 <p><strong>Zagłodzenie</strong> to co innego: system działa, ale jeden proces ciągle przegrywa i czeka.</p>
 <h2 id="gdzie-u-nas-mogoby-wystapic-i-jak-zapobiegamy">Gdzie u nas mogłoby wystąpić i jak zapobiegamy</h2>
-<h3 id="1-kolejnosc-semaforow-w-buforze-srcringc17">1. Kolejność semaforów w buforze – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/ring.c#L17">src/ring.c:17</a></h3>
+<h3 id="1-kolejnosc-semaforow-w-buforze-srcringc17">1. Kolejność semaforów w buforze – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/ring.c#L17">src/ring.c:17</a></h3>
 <p>Błędnie:</p>
 <div class="code"><pre><span></span><code><span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">mutex</span><span class="p">);</span><span class="w">   </span><span class="c1">// zajmij bufor</span>
 <span class="n">sem_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="o">-&gt;</span><span class="n">empty</span><span class="p">);</span><span class="w">   </span><span class="c1">// bufor pełny -&gt; śpij, TRZYMAJĄC mutex</span>
@@ -60,8 +61,8 @@ A trzyma S1 i czeka na S2, B trzyma S2 i czeka na S1.</p>
 <figure><a href="diagrams/zakleszczenie.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/zakleszczenie.svg" alt="Graf oczekiwania: zła kolejność semaforów tworzy cykl (zakleszczenie), kolejność z ring.c – nie" loading="lazy"></a><figcaption>Graf oczekiwania: zła kolejność semaforów tworzy cykl (zakleszczenie), kolejność z ring.c – nie</figcaption></figure>
 <h3 id="2-dwa-zamki-pv_state-i-ringmutex">2. Dwa zamki: <code>/pv_state</code> i <code>ring.mutex</code></h3>
 <p>Nigdy nie trzymamy obu naraz. P1 najpierw kończy <code>ring_get()</code> (mutex bufora zwolniony), dopiero
-potem robi <code>lock_state()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p1_sensors.c#L15">src/p1_sensors.c:15</a> i
-<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p1_sensors.c#L27">src/p1_sensors.c:27</a>. Nie ma cyklu.</p>
+potem robi <code>lock_state()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p1_sensors.c#L15">src/p1_sensors.c:15</a> i
+<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p1_sensors.c#L27">src/p1_sensors.c:27</a>. Nie ma cyklu.</p>
 <h3 id="3-jeden-semafor-na-cay-stan">3. Jeden semafor na cały stan</h3>
 <p>Z jednym zasobem nie da się zbudować cyklu. Cena to mniejsza równoległość, ale sekcje są krótkie.</p>
 <h3 id="4-brak-czekania-w-sekcji-krytycznej">4. Brak czekania w sekcji krytycznej</h3>
@@ -71,10 +72,30 @@ Dodatkowo <code>mq_send</code> zdarzeń ma <code>O_NONBLOCK</code>.</p>
 <p>Jeśli proces dostanie <code>SIGKILL</code>, trzymając <code>/pv_state</code>, semafor nigdy nie zostanie zwolniony
 i reszta systemu stanie. Dlatego zatrzymujemy procesy sygnałem <code>SIGTERM</code> z flagą: proces kończy
 pętlę poza sekcją krytyczną.</p>
+<p>Na <code>SIGKILL</code> nie mamy obrony – to <strong>znane ograniczenie</strong> (jest w dokumentacji Etapu II). Rozwiązanie:
+zamiast semafora <code>pthread_mutex_t</code> w pamięci dzielonej z atrybutami <code>PTHREAD_PROCESS_SHARED</code> i
+<code>PTHREAD_MUTEX_ROBUST</code>. Gdy właściciel zginie, następny <code>pthread_mutex_lock()</code> zwraca <code>EOWNERDEAD</code>,
+proces naprawia stan i wywołuje <code>pthread_mutex_consistent()</code>. Semafor takiej informacji nie daje.</p>
+<h3 id="6-producent-zewnetrzny-czeka-z-limitem-czasu">6. Producent zewnętrzny czeka z limitem czasu</h3>
+<p><code>pvsim</code> nie jest częścią systemu – może działać dalej, gdy <code>pvfarm</code> się zamknie. Zwykły
+<code>sem_wait(empty)</code> na pełnym buforze czekałby wtedy w nieskończoność (nikt już nie zwolni miejsca).
+Dlatego <code>pvsim</code> używa <code>ring_put_timed()</code> (<code>sem_timedwait</code>, maks. 1 s) i sprawdza, czy nadzorca
+żyje – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L158">tools/pvsim.c:158</a>. Szczegóły w
+<a href="05_producent_konsument.html">05_producent_konsument.html</a>.</p>
+<h3 id="podsumowanie-zasady-z-dokumentacji-etapu-ii">Podsumowanie – zasady z dokumentacji Etapu II</h3>
+<ol>
+<li>W buforze najpierw <code>empty</code>/<code>full</code>, potem <code>mutex</code>.</li>
+<li>Proces nigdy nie trzyma dwóch semaforów naraz.</li>
+<li>Zdarzenia do P7 wysyłane po <code>unlock_state()</code> i bez blokowania (<code>O_NONBLOCK</code>).</li>
+<li><code>pvsim</code> czeka na miejsce z limitem czasu.</li>
+<li>Handler sygnału tylko ustawia flagę; nadzorca niszczy semafory dopiero po <code>wait()</code> na wszystkie dzieci
+   (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L128">src/supervisor.c:128</a>).</li>
+</ol>
 <h2 id="pytania">Pytania</h2>
 <ul>
 <li><em>Warunki Coffmana?</em> – wykluczanie, trzymanie i oczekiwanie, brak wywłaszczania, czekanie cykliczne.</li>
 <li><em>Czy u Was może wystąpić zakleszczenie?</em> – przy poprawnej kolejności nie: jeden zamek stanu, nigdy dwa zamki naraz, najpierw semafor zliczający, potem mutex. Ryzyko: <code>kill -9</code> procesu w sekcji krytycznej.</li>
+<li><em>Jak to naprawić?</em> – robust mutex (<code>PTHREAD_MUTEX_ROBUST</code>): następny proces dostaje <code>EOWNERDEAD</code> i może przejąć zamek.</li>
 <li><em>Co przy odwrotnej kolejności w buforze?</em> – zakleszczenie przy pełnym buforze.</li>
 </ul>
     </article>

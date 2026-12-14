@@ -29,38 +29,187 @@
       <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html" aria-current="page">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
   </nav>
   <main>
     <article>
 <h1 id="12-pytania-na-obrone-sciaga">12. Pytania na obronę – ściąga</h1>
+<p>Prowadzący pyta głównie o <strong>logikę</strong> („co się stanie, gdy…?”), <strong>architekturę</strong> („kto z kim się
+komunikuje i dlaczego tak?”) i <strong>„który plik / która funkcja odpowiada za X?”</strong>. Szczegóły API są
+mniej ważne niż to, żeby umieć opowiedzieć drogę danych i wskazać miejsce w kodzie. Do pytań
+„gdzie jest…” – pełna mapa: <a href="13_mapa_kodu.html">13_mapa_kodu.html</a>.</p>
+<h2 id="architektura">Architektura</h2>
 <p><strong>Ile procesów i po co?</strong> Nadzorca + 8 procesów (P1–P8) + opcjonalnie P9. Każdy steruje jednym
 obiektem z tematu; P1 zbiera pomiary, nadzorca zarządza procesami. Poza systemem: <code>pvsim</code> (czujniki)
 i <code>pvctl</code> (operator).</p>
+<p><strong>Opowiedz drogę jednego pomiaru.</strong> <code>pvsim</code> wkłada komunikat do bufora (<code>ring_put_timed</code>) → P1 go
+pobiera (<code>ring_get</code>), sprawdza zakres, pod semaforem zapisuje <code>meas[]</code> → budzi P2–P5
+(<code>notify_controllers</code>) → każdy sterownik kopiuje dane, liczy, zapisuje swój wynik i bit w <code>cond</code>,
+wysyła zdarzenie → P7 odbiera zdarzenie, zapisuje w dzienniku i z maski <code>cond</code> liczy alarm.
+Przykład krok po kroku: <a href="00_architektura.html">00_architektura.html</a>.</p>
+<p><strong>Dlaczego tyle procesów, a nie jeden?</strong> Każdy obiekt ma własną pętlę i własne reguły. Awaria
+jednego procesu nie zatrzymuje reszty – nadzorca go uruchomi ponownie. Do tego temat przedmiotu to
+komunikacja między procesami.</p>
 <p><strong>Czy to symulacja?</strong> Nie. System przetwarza komunikaty w czasie rzeczywistym; symulowane są tylko
 czujniki (osobny program).</p>
-<p><strong>Jakie mechanizmy IPC?</strong> Pamięć dzielona (stan), semafory (sekcja krytyczna, bufor, budzenie),
-kolejki komunikatów (zdarzenia, polecenia), sygnały (zatrzymanie, restart), opcjonalnie UDP.</p>
+<p><strong>Jakie mechanizmy IPC i do czego?</strong> Pamięć dzielona – <strong>aktualny stan</strong> (nadpisywany).
+Semafory – sekcja krytyczna, bufor, budzenie sterowników. Kolejki komunikatów – <strong>zdarzenia</strong> i
+<strong>polecenia</strong> (każde musi dotrzeć). Sygnały – zatrzymanie, restart. Opcjonalnie UDP.</p>
+<p><strong>Dlaczego stan w pamięci, a zdarzenia w kolejce?</strong> Pomiar to „ostatnia wartość” – stary nie jest
+potrzebny. Zdarzenie („awaria falownika”) nie może zginąć ani zostać nadpisane.</p>
+<p><strong>Kto pisze które pole w pamięci dzielonej?</strong> Każde pole ma jednego piszącego (P1 pomiary, P2
+stycznik, P3 falowniki, P4 trackery, P5 wentylacja, P6 energia, P7 alarm, P8 tryb/limit, nadzorca
+tablica procesów). Wyjątek: maska <code>cond</code> – piszą P1–P5, dlatego tylko przez <code>set_cond()</code> pod
+semaforem. Tabela: <a href="13_mapa_kodu.html">13_mapa_kodu.html</a>.</p>
+<p><strong>Dlaczego jeden semafor na cały stan?</strong> Prosto i bez ryzyka zakleszczenia; sekcje są bardzo krótkie
+(tylko kopiowanie), więc procesy prawie nie czekają.</p>
+<p><strong>Skąd sterownik wie o nowych danych?</strong> Śpi w <code>sem_wait(&amp;notify[i])</code>, P1 robi <code>sem_post</code> – nikt nie
+czeka aktywnie.</p>
 <p><strong>Dlaczego POSIX?</strong> Proste API, obiekty widoczne w <code>/dev/shm</code> i <code>/dev/mqueue</code>, zgodne z przykładami
 z laboratorium (<code>POSIX_writer.c</code> / <code>POSIX_reader.c</code>).</p>
+<h2 id="logika-co-sie-stanie-gdy">Logika – „co się stanie, gdy…?”</h2>
+<p>Za każdym razem odpowiadaj łańcuchem: <strong>kto zauważy → co zmieni → kto na to zareaguje</strong>.</p>
+<p><strong>…zawieje wiatr 25 m/s?</strong> P4 (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p4_tracker.c#L39">src/p4_tracker.c:39</a>): <code>wind &gt; 18</code> →
+trackery STOW, bit <code>C_WIND</code>, zdarzenie WARN → P7 ustawia alarm WARN. Falowniki pracują dalej (P3 nie
+patrzy na trackery). Powrót dopiero, gdy wiatr &lt; 12 <strong>przez 600 s</strong> – żeby podmuchy nie przełączały
+trackerów w kółko.</p>
+<p><strong>…napięcie sieci spadnie do 200 V?</strong> P2 (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p2_grid.c#L28">src/p2_grid.c:28</a>): poza
+[207..253] → stycznik otwarty, WARN (do CRIT potrzeba &lt; 184). P3 widzi <code>gcb = 0</code> → falowniki
+STANDBY. P6 przestaje liczyć energię (liczy tylko przy zamkniętym styczniku). Po powrocie do normy
+P2 czeka <strong>60 s</strong> i dopiero wtedy zamyka stycznik; potem P3 wraca do MPPT.</p>
+<p><strong>…napięcie DC stringu A przekroczy 900 V?</strong> P3 (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p3_inverter.c#L47">src/p3_inverter.c:47</a>):
+falownik A → FAULT, bit <code>C_INVA_FAULT</code>, CRIT. Falownik B pracuje dalej. FAULT jest <strong>zatrzaskiwany</strong>:
+nawet gdy napięcie wróci, falownik czeka na <code>ack</code> operatora. <code>ack</code> wysłany, gdy przyczyna jeszcze
+trwa, nic nie da – trzeba go powtórzyć po ustąpieniu przyczyny. Po <code>ack</code> → STANDBY → MPPT.</p>
+<p><strong>…temperatura kontenera wzrośnie do 75 °C?</strong> P5 (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p5_thermal.c#L25">src/p5_thermal.c:25</a>):
+wentylator ON (&gt; 40), poziom termiczny 1 (&gt; 70), WARN. P3 obniża limit do 50 % → LIMITED. P6 liczy
+energię razy 0,5. Przy &gt; 80 °C: poziom 2, CRIT, P3 wyłącza falowniki (OFF). Wentylator wyłączy się
+dopiero poniżej 35 °C – histereza.</p>
+<p><strong>…przyjdzie noc?</strong> P4: <code>g &lt; 20</code> <strong>przez 300 s</strong> → <code>daylight = 0</code>, trackery NIGHT; P3 widzi noc →
+STANDBY. Dzień wraca przy <code>g &gt; 50</code> przez 60 s. Opóźnienia chronią przed przełączaniem przy chmurach.</p>
+<p><strong>…operator wpisze <code>maintenance on</code>?</strong> P8 ustawia <code>mode = MAINTENANCE</code>. Przy następnym pomiarze:
+P2 otwiera stycznik, P3 wyłącza falowniki, P4 ustawia trackery w STOW. Każdy sterownik sam to robi
+w swojej pętli – P8 nic nie wyłącza bezpośrednio.</p>
+<p><strong>…operator wpisze <code>limit 60</code>?</strong> P8 zapisuje <code>admin_limit = 60</code>. P3 przy następnym pomiarze →
+LIMITED 60 %. <code>limit 100</code> → MPPT. Przy przegrzaniu obowiązuje mniejszy z limitów (maks. 50 %).</p>
+<p><strong>…operator wpisze <code>limit abc</code>?</strong> P8 sprawdza argument funkcją <code>strtol</code>
+(<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L66">src/p8_admin.c:66</a>): cały napis musi być liczbą 0–100, inaczej odpowiada
+„użycie: limit &lt;0..100&gt;” i nic nie zmienia.</p>
+<p><strong>…czujnik poda wartość spoza zakresu (np. <code>g = 2000</code>)?</strong> P1 oznacza pomiar jako błędny
+(<code>meas_ok = 0</code>), zostawia poprzednią wartość, ustawia bit <code>C_SENSOR</code> → WARN. Sterowniki traktują
+błędny pomiar ostrożnie: przy <code>g</code> P4 nie zmienia dnia/nocy; przy napięciu sieci P2 otwiera stycznik;
+przy DC P3 przechodzi w STANDBY; przy anemometrze P4 ustawia STOW; przy <code>tinv</code> P5 nic nie zmienia.</p>
+<p><strong>…ktoś zabije proces, np. <code>kill -9</code> P5?</strong> Nadzorca w ciągu 1 s odbierze go przez <code>waitpid</code>
+(<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L55">src/supervisor.c:55</a>), wpisze EXITED i uruchomi ponownie, zwiększając
+licznik restartów. Po 5 restartach proces zostaje FAILED. Wyjątek: jeśli proces zginął <strong>w sekcji
+krytycznej</strong>, semafor zostanie zajęty i system stanie (ograniczenie – niżej).</p>
+<p><strong>…operator wpisze <code>shutdown</code> albo naciśnie Ctrl+C?</strong> P8 wysyła SIGTERM do nadzorcy (Ctrl+C trafia
+do nadzorcy bezpośrednio). Nadzorca ustawia <code>mode = SHUTDOWN</code>, wysyła SIGTERM do dzieci. Każde
+kończy pętlę i ustawia stan bezpieczny: P2 otwiera stycznik, P3 wyłącza falowniki, P4 STOW, P5
+wyłącza wentylator, P6 zapisuje energię. Nadzorca czeka na wszystkie (<code>wait</code>), potem usuwa obiekty
+IPC. <code>pvsim</code> zauważa to i sam się kończy.</p>
+<p><strong>…<code>pvsim</code> jest szybszy niż P1?</strong> Bufor się zapełni i <code>pvsim</code> zaśnie na <code>empty</code>. Nic nie ginie.</p>
+<p><strong>…P1 w ogóle nie odbiera albo <code>pvfarm</code> się zamknie?</strong> <code>pvsim</code> czeka na miejsce najwyżej 1 s
+(<code>sem_timedwait</code>). Potem sprawdza, czy nadzorca żyje: jeśli nie – kończy się sam, jeśli tak – pomija
+cykl i dalej reaguje na polecenia.</p>
+<p><strong>…<code>pvsim</code> przestanie wysyłać dane?</strong> System pracuje dalej na ostatnich pomiarach – to znane
+ograniczenie (brak limitu ważności pomiaru).</p>
+<p><strong>…P7 nie działa?</strong> Kolejka zdarzeń się zapełni; nadawcy mają <code>O_NONBLOCK</code>, więc sterowanie
+działa dalej. Nadzorca restartuje P7.</p>
+<p><strong>…dwóch operatorów pracuje naraz?</strong> Każdy <code>pvctl</code> ma własną kolejkę odpowiedzi z PID w nazwie,
+więc odpowiedzi się nie mieszają. Polecenia trafiają do jednej kolejki <code>/pv_cmd</code> i P8 obsługuje je
+po kolei.</p>
+<h2 id="gdzie-jest-najczestsze">Gdzie jest… – najczęstsze</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pytanie</th>
+<th>Plik → funkcja</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tworzenie procesów</td>
+<td><code>src/supervisor.c</code> → <code>start_process()</code> (<code>fork</code>)</td>
+</tr>
+<tr>
+<td>restart i zombie</td>
+<td><code>src/supervisor.c</code> → <code>collect_children()</code> (<code>waitpid</code>)</td>
+</tr>
+<tr>
+<td>tworzenie pamięci / semaforów / kolejek</td>
+<td><code>src/common.c</code> → <code>ipc_create()</code></td>
+</tr>
+<tr>
+<td>sekcja krytyczna</td>
+<td><code>src/common.c</code> → <code>lock_state()</code> / <code>unlock_state()</code></td>
+</tr>
+<tr>
+<td>producent–konsument</td>
+<td><code>src/ring.c</code> → <code>ring_put()</code>, <code>ring_get()</code></td>
+</tr>
+<tr>
+<td>sprawdzanie zakresów czujników</td>
+<td><code>src/p1_sensors.c</code> → <code>run_sensors()</code></td>
+</tr>
+<tr>
+<td>stycznik</td>
+<td><code>src/p2_grid.c</code> → <code>run_grid()</code></td>
+</tr>
+<tr>
+<td>falowniki</td>
+<td><code>src/p3_inverter.c</code> → <code>run_inverter()</code></td>
+</tr>
+<tr>
+<td>trackery, dzień/noc</td>
+<td><code>src/p4_tracker.c</code> → <code>run_tracker()</code></td>
+</tr>
+<tr>
+<td>wentylacja</td>
+<td><code>src/p5_thermal.c</code> → <code>run_thermal()</code></td>
+</tr>
+<tr>
+<td>energia</td>
+<td><code>src/p6_energy.c</code> → <code>run_energy()</code></td>
+</tr>
+<tr>
+<td>alarm</td>
+<td><code>src/p7_alarm.c</code> → <code>run_alarm()</code></td>
+</tr>
+<tr>
+<td>polecenia operatora, hasło</td>
+<td><code>src/p8_admin.c</code> → <code>handle()</code>, <code>check_password()</code></td>
+</tr>
+<tr>
+<td>UDP, HMAC, replay</td>
+<td><code>src/p9_netgw.c</code> → <code>run_netgw()</code></td>
+</tr>
+<tr>
+<td>progi i stany</td>
+<td><code>include/pv.h</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="wspobieznosc">Współbieżność</h2>
 <p><strong>Gdzie jest sekcja krytyczna?</strong> Każdy dostęp do pamięci dzielonej między <code>lock_state()</code> a
 <code>unlock_state()</code> (semafor <code>/pv_state</code>) oraz operacje na buforze pod <code>ring.mutex</code>.</p>
-<p><strong>Pokaż data race.</strong> <code>race_demo unsafe</code> gubi ponad połowę zwiększeń, <code>safe</code> daje poprawny wynik.
-W systemie: maska <code>cond</code> zmieniana <code>|=</code> przez kilka procesów.</p>
+<p><strong>Gdzie mógłby wystąpić data race?</strong> (a) maska <code>cond</code> zmieniana przez P1–P5, (b) niespójny odczyt
+kilku pomiarów, (c) dwóch producentów w buforze, (d) licznik energii czytany przez <code>status</code> w trakcie
+zapisu. Rozwiązania: <a href="04_data_race.html">04_data_race.html</a>.</p>
+<p><strong>Pokaż data race.</strong> <code>race_demo unsafe</code> gubi ponad połowę zwiększeń, <code>safe</code> daje poprawny wynik.</p>
 <p><strong>Producent–konsument?</strong> Bufor 16 komunikatów, semafory <code>empty</code> (16), <code>full</code> (0), <code>mutex</code> (1).
-Producenci: <code>pvsim</code>, P9. Konsument: P1. Plik <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/ring.c">src/ring.c</a>.</p>
+Producenci: <code>pvsim</code>, P9. Konsument: P1. Plik <code>src/ring.c</code>.</p>
 <p><strong>Zakleszczenie?</strong> Zapobiegamy: najpierw semafor zliczający, potem mutex; nigdy dwa zamki naraz;
-jeden zamek na stan; brak czekania w sekcji. Ryzyko: <code>kill -9</code> procesu w sekcji krytycznej.</p>
-<p><strong>Skąd sterownik wie o nowych danych?</strong> Śpi w <code>sem_wait(&amp;notify[i])</code>, P1 robi <code>sem_post</code>.</p>
-<p><strong>Co, gdy proces padnie?</strong> Nadzorca co sekundę robi <code>waitpid(WNOHANG)</code>, odnotowuje to w tablicy
-procesów i uruchamia proces ponownie (maks. 5 razy).</p>
+jeden zamek na stan; brak czekania w sekcji; <code>pvsim</code> czeka z limitem czasu. Ryzyko: <code>kill -9</code>
+procesu w sekcji krytycznej.</p>
+<p><strong>Co robi handler sygnału?</strong> Tylko ustawia <code>stop_flag</code>. Proces kończy pętlę i ustawia stan bezpieczny.</p>
 <p><strong>Co zwraca <code>fork()</code>?</strong> PID dziecka w rodzicu, 0 w dziecku, −1 przy błędzie.</p>
 <p><strong>Zombie?</strong> Zakończone dziecko, którego kodu wyjścia rodzic nie odebrał.</p>
-<p><strong>Co robi handler sygnału?</strong> Tylko ustawia <code>stop_flag</code>. Proces kończy pętlę i ustawia stan bezpieczny.</p>
 <p><strong>SIGTERM a SIGKILL?</strong> SIGTERM da się obsłużyć (sprzątanie), SIGKILL nie.</p>
-<p><strong>Kolejka a pamięć dzielona?</strong> Kolejka przenosi wiadomości (każda dociera, synchronizacja w jądrze),
-pamięć dzielona trzyma aktualny stan (synchronizacja semaforem).</p>
+<p><strong>Czy <code>volatile</code> wystarczy do synchronizacji?</strong> Nie – nie robi z <code>++</code> operacji niepodzielnej.</p>
+<h2 id="bezpieczenstwo">Bezpieczeństwo</h2>
 <p><strong>Jak przechowujecie hasło?</strong> W formacie <code>/etc/shadow</code>: <code>admin:$6$sól$hash</code>, tworzone
 <code>openssl passwd -6</code>, sprawdzane funkcją <code>crypt()</code>.</p>
 <p><strong>Jak chronicie sieć?</strong> Każdy pakiet UDP ma podpis HMAC-SHA256 (OpenSSL) z tajnym kluczem z
@@ -68,18 +217,20 @@ pamięć dzielona trzyma aktualny stan (synchronizacja semaforem).</p>
 powtórzeniem nagranego pakietu (replay). Brak szyfrowania – pełne rozwiązanie: DTLS.</p>
 <p><strong>Dlaczego biblioteki, a nie własna kryptografia?</strong> Własne implementacje łatwo zepsuć; OpenSSL i
 libcrypt są sprawdzone i powszechnie używane.</p>
-<p><strong>Czy <code>volatile</code> wystarczy do synchronizacji?</strong> Nie – nie robi z <code>++</code> operacji niepodzielnej.</p>
-<p><strong>Co, gdy <code>pvsim</code> jest szybszy niż P1?</strong> Bufor się zapełni i <code>pvsim</code> zaśnie na <code>empty</code>. Nic nie ginie.</p>
-<p><strong>Co, gdy P1 w ogóle nie odbiera albo <code>pvfarm</code> się zamknie?</strong> <code>pvsim</code> czeka na miejsce najwyżej 1 s
-(<code>sem_timedwait</code>). Potem sprawdza, czy nadzorca żyje: jeśli nie – kończy się sam, jeśli tak – pomija
-cykl i dalej reaguje na polecenia.</p>
-<p><strong>Co, gdy operator wpisze <code>limit abc</code>?</strong> P8 sprawdza argument funkcją <code>strtol</code> (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L66">src/p8_admin.c:66</a>): cały napis musi być
-liczbą 0–100, inaczej odpowiada „użycie: limit &lt;0..100&gt;” i nic nie zmienia. Wcześniej <code>atoi("abc")</code>
-dawało 0, czyli limit mocy 0 %.</p>
-<p><strong>Co, gdy P7 nie działa?</strong> Kolejka zdarzeń się zapełni; nadawcy mają <code>O_NONBLOCK</code>, więc sterowanie
-działa dalej. Nadzorca restartuje P7.</p>
+<h2 id="ograniczenia-powiedz-je-sam-zanim-zapyta">Ograniczenia – powiedz je sam, zanim zapyta</h2>
+<ul>
+<li><strong><code>kill -9</code> w sekcji krytycznej</strong> zostawia <code>/pv_state</code> zajęty – system staje. Rozwiązanie: robust
+  mutex (<code>PTHREAD_MUTEX_ROBUST</code>), opis w <a href="08_zakleszczenie.html">08_zakleszczenie.html</a>.</li>
+<li><strong>Brak limitu ważności pomiaru</strong> – gdy <code>pvsim</code> przestanie wysyłać, system pracuje na ostatnich
+  wartościach. Rozwiązanie: znacznik czasu przy pomiarze i <code>meas_ok = 0</code> po kilku sekundach ciszy.</li>
+<li><strong>UDP podpisane, ale nie szyfrowane</strong> – pełne rozwiązanie: DTLS.</li>
+<li><strong>Logowanie przypisane do PID</strong>, który podaje sam klient – inny proces tego samego użytkownika mógłby
+  podać PID zalogowanej konsoli. Lepiej: losowy token sesji.</li>
+<li><strong>Pomiar DC spoza zakresu czujnika</strong> (np. 1100 V) jest odrzucany jako błędny, więc P3 przechodzi w
+  STANDBY, a nie w FAULT.</li>
+</ul>
     </article>
-    <footer class="pager"><a class="prev" href="11_algorytm_sterowania.html">← 11. Algorytm sterowania</a></footer>
+    <footer class="pager"><a class="prev" href="11_algorytm_sterowania.html">← 11. Algorytm sterowania</a><a class="next" href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?” →</a></footer>
   </main>
 </div>
 </body>

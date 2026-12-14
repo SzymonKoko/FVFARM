@@ -49,6 +49,9 @@ jest dobry, ale program działa wolniej – dlatego sekcje krytyczne muszą być
 
 ## Gdzie mógłby wystąpić w systemie
 
+W dokumentacji Etapu II to punkty: a) maska przyczyn, b) niespójny odczyt pomiarów, c) bufor
+czujników, d) licznik energii.
+
 | Wspólne dane | Kto pisze / czyta | Co by się stało bez semafora |
 |---|---|---|
 | `meas[]`, `meas_ok[]` | P1 pisze, P2–P6 czytają | sterownik weźmie `vgrid` z nowego pomiaru, a flagę ważności ze starego |

@@ -2,6 +2,10 @@
 
 Każdy plik: **teoria w skrócie → gdzie w projekcie (prawdziwy kod, link do linii) → pytania**.
 
+Na obronie liczą się **logika i architektura** oraz szybka odpowiedź na pytanie *„który plik / która
+funkcja odpowiada za X?”*. Kolejność nauki: 00 (architektura) → 11 (algorytm) → 13 (mapa kodu) →
+12 (pytania), a pozostałe tematy jako uzupełnienie.
+
 | # | Zagadnienie | Plik |
 |---|---|---|
 | 0 | Architektura – zacznij tutaj | [00_architektura.md](00_architektura.md) |
@@ -16,7 +20,8 @@ Każdy plik: **teoria w skrócie → gdzie w projekcie (prawdziwy kod, link do l
 | 9 | Sieć UDP | [09_siec_udp.md](09_siec_udp.md) |
 | 10 | Kryptografia (OpenSSL, crypt) | [10_kryptografia.md](10_kryptografia.md) |
 | 11 | Algorytm sterowania | [11_algorytm_sterowania.md](11_algorytm_sterowania.md) |
-| 12 | Pytania na obronę – ściąga | [12_pytania_na_obrone.md](12_pytania_na_obrone.md) |
+| 12 | Pytania na obronę – logika, „co się stanie, gdy…”, ograniczenia | [12_pytania_na_obrone.md](12_pytania_na_obrone.md) |
+| 13 | Mapa kodu – który plik / funkcja odpowiada za co | [13_mapa_kodu.md](13_mapa_kodu.md) |
 
 ## Plan pokazu (25 min)
 

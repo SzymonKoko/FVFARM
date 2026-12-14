@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Mapa kodu – „który plik / która funkcja odpowiada za…?” – Farma PV, nauka</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Farma PV · materiały do obrony</a>
+  <label class="menu-btn" for="menu">Spis tematów</label>
+</header>
+<input type="checkbox" id="menu" hidden>
+<div class="layout">
+  <nav class="sidebar">
+    <ol>
+      <li><a href="index.html">Spis treści</a></li>
+      <li><a href="00_architektura.html">0. Architektura</a></li>
+      <li><a href="01_procesy.html">1. Procesy – fork, waitpid, zombie, tablica procesów</a></li>
+      <li><a href="02_pamiec_dzielona.html">2. Pamięć dzielona POSIX</a></li>
+      <li><a href="03_semafory.html">3. Semafory POSIX</a></li>
+      <li><a href="04_data_race.html">4. Data race i sekcja krytyczna</a></li>
+      <li><a href="05_producent_konsument.html">5. Producent–konsument</a></li>
+      <li><a href="06_kolejki_komunikatow.html">6. Kolejki komunikatów POSIX</a></li>
+      <li><a href="07_sygnaly.html">7. Sygnały</a></li>
+      <li><a href="08_zakleszczenie.html">8. Zakleszczenie (deadlock)</a></li>
+      <li><a href="09_siec_udp.html">9. Sieć – czujniki przez UDP (opcja)</a></li>
+      <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
+      <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
+      <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html" aria-current="page">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
+    </ol>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
+  </nav>
+  <main>
+    <article>
+<h1 id="13-mapa-kodu-ktory-plik-ktora-funkcja-odpowiada-za">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</h1>
+<p>Na obronie padają pytania o <strong>logikę i architekturę</strong> oraz typu <em>„gdzie jest X?”</em>. Ta strona
+odpowiada na drugi rodzaj pytań. Porządek jest taki sam jak w dokumentacji Etapu II, więc łatwo
+przejść od zdania z dokumentacji do miejsca w kodzie.</p>
+<h2 id="jak-szybko-znalezc-cokolwiek">Jak szybko znaleźć cokolwiek</h2>
+<p>Kod ma prostą, powtarzalną budowę – wystarczy zapamiętać trzy zasady:</p>
+<ol>
+<li><strong>Jeden proces = jeden plik = jedna funkcja <code>run_…()</code>.</strong> Proces P<em>N</em> to plik
+   <code>src/pN_nazwa.c</code> z funkcją <code>run_nazwa()</code>, np. P4 tracker → <code>src/p4_tracker.c</code> → <code>run_tracker()</code>.
+   Na górze każdego pliku jest komentarz z regułami, które ten proces realizuje.</li>
+<li><strong>Każda pętla <code>run_…()</code> ma ten sam układ:</strong> czekaj na dane → skopiuj pod <code>lock_state()</code> →
+   policz → zapisz pod <code>lock_state()</code> → wyślij zdarzenia (wzorzec w <a href="00_architektura.html">00_architektura.html</a>).</li>
+<li>
+<p><strong>Wszystko wspólne jest w trzech miejscach:</strong></p>
+<ul>
+<li><code>include/pv.h</code> – progi, stany, nazwy obiektów IPC, struktura pamięci dzielonej,</li>
+<li><code>src/common.c</code> – tworzenie IPC, <code>lock_state()</code>, <code>set_cond()</code>, <code>notify_controllers()</code>,
+  <code>send_event()</code>, sygnały, <code>held_for()</code>,</li>
+<li><code>src/ring.c</code> – bufor producent–konsument.</li>
+</ul>
+</li>
+</ol>
+<h2 id="pliki">Pliki</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Plik</th>
+<th>Co robi</th>
+<th>Główne funkcje</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c">src/supervisor.c</a></td>
+<td>nadzorca: <code>main()</code> programu <code>pvfarm</code> – tworzy IPC, <code>fork()</code>, restart, zamykanie</td>
+<td><code>main</code>, <code>start_process</code>, <code>collect_children</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c">src/common.c</a></td>
+<td>wspólne funkcje wszystkich procesów</td>
+<td><code>ipc_create</code>, <code>ipc_attach</code>, <code>ipc_destroy</code>, <code>lock_state</code>, <code>unlock_state</code>, <code>set_cond</code>, <code>notify_controllers</code>, <code>wait_for_data</code>, <code>setup_signals</code>, <code>send_event</code>, <code>held_for</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/ring.c">src/ring.c</a></td>
+<td>bufor cykliczny czujników</td>
+<td><code>ring_put</code>, <code>ring_put_timed</code>, <code>ring_get</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p1_sensors.c">src/p1_sensors.c</a></td>
+<td>P1 – konsument bufora, sprawdza zakresy, publikuje pomiary</td>
+<td><code>run_sensors</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p2_grid.c">src/p2_grid.c</a></td>
+<td>P2 – kontrola sieci, stycznik GCB</td>
+<td><code>run_grid</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p3_inverter.c">src/p3_inverter.c</a></td>
+<td>P3 – automat stanów falowników A i B</td>
+<td><code>run_inverter</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p4_tracker.c">src/p4_tracker.c</a></td>
+<td>P4 – trackery, dzień/noc, wiatr</td>
+<td><code>run_tracker</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p5_thermal.c">src/p5_thermal.c</a></td>
+<td>P5 – wentylacja, poziom termiczny, temperatura paneli</td>
+<td><code>run_thermal</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p6_energy.c">src/p6_energy.c</a></td>
+<td>P6 – licznik energii co 1 s, zapis do pliku</td>
+<td><code>run_energy</code>, <code>save_energy</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p7_alarm.c">src/p7_alarm.c</a></td>
+<td>P7 – konsument kolejki zdarzeń, dziennik, sygnalizator alarmu</td>
+<td><code>run_alarm</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c">src/p8_admin.c</a></td>
+<td>P8 – logowanie i polecenia operatora</td>
+<td><code>run_admin</code>, <code>handle</code>, <code>check_password</code>, <code>parse_limit</code>, <code>cmd_status</code>, <code>cmd_ps</code>, <code>cmd_restart</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p9_netgw.c">src/p9_netgw.c</a></td>
+<td>P9 – bramka UDP, HMAC, ochrona przed replay</td>
+<td><code>run_netgw</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c">tools/pvsim.c</a></td>
+<td>symulator czujników (program zewnętrzny, producent)</td>
+<td><code>main</code>, <code>command</code>, <code>farm_alive</code>, <code>next_ts_us</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvctl.c">tools/pvctl.c</a></td>
+<td>konsola operatora</td>
+<td><code>main</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/race_demo.c">tools/race_demo.c</a></td>
+<td>pokaz data race</td>
+<td><code>main</code></td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h">include/pv.h</a></td>
+<td>definicje: progi, stany, <code>pv_shm_t</code>, komunikaty</td>
+<td>–</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/common.h">include/common.h</a></td>
+<td>deklaracje funkcji z <code>common.c</code> i <code>ring.c</code></td>
+<td>–</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="kto-pisze-kto-czyta-pola-pamieci-dzielonej">Kto pisze, kto czyta – pola pamięci dzielonej</h2>
+<p>Definicja: <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h#L119">include/pv.h:119</a> (<code>pv_shm_t</code>). Każde pole ma <strong>jednego
+piszącego</strong>; wyjątkiem jest maska <code>cond</code> (pisze kilka procesów) – dlatego zmienia się ją tylko przez
+<code>set_cond()</code> pod semaforem.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pole</th>
+<th>Pisze</th>
+<th>Czyta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>meas[]</code>, <code>meas_ok[]</code></td>
+<td>P1</td>
+<td>P2, P3, P4, P5, P6, P8 (<code>status</code>)</td>
+</tr>
+<tr>
+<td><code>mode</code></td>
+<td>P8 (<code>maintenance</code>), nadzorca (<code>SHUTDOWN</code>)</td>
+<td>P2, P3, P4, <code>pvsim</code></td>
+</tr>
+<tr>
+<td><code>admin_limit</code>, <code>ack_count</code></td>
+<td>P8</td>
+<td>P3</td>
+</tr>
+<tr>
+<td><code>gcb</code></td>
+<td>P2</td>
+<td>P3, P6</td>
+</tr>
+<tr>
+<td><code>daylight</code>, <code>trk</code></td>
+<td>P4</td>
+<td>P3 (<code>daylight</code>)</td>
+</tr>
+<tr>
+<td><code>fan</code>, <code>thermal_level</code></td>
+<td>P5</td>
+<td>P3 (<code>thermal_level</code>)</td>
+</tr>
+<tr>
+<td><code>inv[]</code>, <code>inv_limit[]</code></td>
+<td>P3</td>
+<td>P6</td>
+</tr>
+<tr>
+<td><code>cond</code></td>
+<td>P1, P2, P3, P4, P5 (<code>set_cond</code>)</td>
+<td>P7</td>
+</tr>
+<tr>
+<td><code>alarm</code></td>
+<td>P7</td>
+<td>P8 (<code>status</code>)</td>
+</tr>
+<tr>
+<td><code>energy_wh</code>, <code>power_w</code></td>
+<td>P6</td>
+<td>P8 (<code>status</code>)</td>
+</tr>
+<tr>
+<td><code>proc[]</code></td>
+<td>nadzorca</td>
+<td>P8 (<code>ps</code>, <code>restart</code>)</td>
+</tr>
+<tr>
+<td><code>notify[]</code>, <code>ring</code></td>
+<td>semafory – patrz <a href="03_semafory.html">03_semafory.html</a>, <a href="05_producent_konsument.html">05_producent_konsument.html</a></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="gdzie-jest-w-kolejnosci-dokumentacji-etapu-ii">Gdzie jest… – w kolejności dokumentacji Etapu II</h2>
+<h3 id="aktorzy-i-obiekty">Aktorzy i obiekty</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pytanie</th>
+<th>Odpowiedź</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>zakresy czujników (0..1400 W/m², …)</td>
+<td>tablica <code>SENSOR_INFO</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L20">src/common.c:20</a></td>
+</tr>
+<tr>
+<td>sprawdzenie zakresu pomiaru</td>
+<td>P1 <code>run_sensors()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p1_sensors.c#L21">src/p1_sensors.c:21</a></td>
+</tr>
+<tr>
+<td>progi algorytmu (50, 20, 18, 207, 900, 40…)</td>
+<td><code>#define</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h#L30">include/pv.h:30</a></td>
+</tr>
+<tr>
+<td>stany obiektów (<code>INV_*</code>, <code>TRK_*</code>, <code>MODE_*</code>, <code>ALARM_*</code>)</td>
+<td><code>typedef enum</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h#L87">include/pv.h:87</a></td>
+</tr>
+<tr>
+<td>bity przyczyn alarmu (<code>C_WIND</code>, <code>C_GRID_CRIT</code>…)</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h#L93">include/pv.h:93</a></td>
+</tr>
+<tr>
+<td>tablica procesów (nazwa, PID, stan, restarty)</td>
+<td><code>proc_info_t</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h#L111">include/pv.h:111</a></td>
+</tr>
+<tr>
+<td>polecenia operatora</td>
+<td>P8 <code>handle()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L146">src/p8_admin.c:146</a></td>
+</tr>
+<tr>
+<td>scenariusze symulatora (<code>day</code>, <code>storm</code>, <code>dcfault</code>…)</td>
+<td><code>pvsim</code> <code>command()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L63">tools/pvsim.c:63</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="algorytm">Algorytm</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Reguła</th>
+<th>Gdzie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dzień <code>g &gt; 50</code> przez 60 s / noc <code>g &lt; 20</code> przez 300 s</td>
+<td>P4 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p4_tracker.c#L28">src/p4_tracker.c:28</a></td>
+</tr>
+<tr>
+<td>„warunek trwa X sekund”</td>
+<td><code>held_for()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L203">src/common.c:203</a></td>
+</tr>
+<tr>
+<td>wiatr &gt; 18 → STOW, &lt; 12 przez 600 s → powrót</td>
+<td>P4 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p4_tracker.c#L39">src/p4_tracker.c:39</a></td>
+</tr>
+<tr>
+<td>wybór pozycji trackerów</td>
+<td>P4 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p4_tracker.c#L49">src/p4_tracker.c:49</a></td>
+</tr>
+<tr>
+<td>sieć WARN / CRIT, stycznik</td>
+<td>P2 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p2_grid.c#L28">src/p2_grid.c:28</a></td>
+</tr>
+<tr>
+<td>automat stanów falowników</td>
+<td>P3 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p3_inverter.c#L47">src/p3_inverter.c:47</a></td>
+</tr>
+<tr>
+<td><code>ack</code> – wyjście z FAULT</td>
+<td>P3 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p3_inverter.c#L42">src/p3_inverter.c:42</a> (P8 tylko zwiększa <code>ack_count</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L189">src/p8_admin.c:189</a>)</td>
+</tr>
+<tr>
+<td>przegrzanie → limit 50 %</td>
+<td>P3 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p3_inverter.c#L41">src/p3_inverter.c:41</a></td>
+</tr>
+<tr>
+<td>wentylacja (histereza 40 / 35 °C)</td>
+<td>P5 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p5_thermal.c#L25">src/p5_thermal.c:25</a></td>
+</tr>
+<tr>
+<td>poziom termiczny 70 / 80 °C, <code>tmod &gt; 85</code></td>
+<td>P5 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p5_thermal.c#L29">src/p5_thermal.c:29</a></td>
+</tr>
+<tr>
+<td>wzór energii</td>
+<td>P6 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p6_energy.c#L34">src/p6_energy.c:34</a></td>
+</tr>
+<tr>
+<td>zapis energii do pliku (co 30 s i na końcu)</td>
+<td>P6 <code>save_energy()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p6_energy.c#L10">src/p6_energy.c:10</a></td>
+</tr>
+<tr>
+<td>odczyt energii po starcie</td>
+<td>nadzorca – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L102">src/supervisor.c:102</a></td>
+</tr>
+<tr>
+<td>poziom alarmu z maski</td>
+<td>P7 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p7_alarm.c#L40">src/p7_alarm.c:40</a></td>
+</tr>
+<tr>
+<td>dziennik zdarzeń (<code>pvfarm_alarms.log</code>)</td>
+<td>P7 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p7_alarm.c#L32">src/p7_alarm.c:32</a></td>
+</tr>
+<tr>
+<td>tryb serwisowy</td>
+<td>P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L185">src/p8_admin.c:185</a></td>
+</tr>
+<tr>
+<td>limit mocy (z kontrolą argumentu)</td>
+<td>P8 <code>parse_limit()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L66">src/p8_admin.c:66</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="procesy-i-nadzorca">Procesy i nadzorca</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pytanie</th>
+<th>Odpowiedź</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gdzie <code>fork()</code></td>
+<td><code>start_process()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L32">src/supervisor.c:32</a></td>
+</tr>
+<tr>
+<td>skąd dziecko wie, którą funkcję uruchomić</td>
+<td>tablica wskaźników <code>FUNCS[]</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L26">src/supervisor.c:26</a></td>
+</tr>
+<tr>
+<td>odbieranie zakończonych procesów, restart, limit 5</td>
+<td><code>collect_children()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L55">src/supervisor.c:55</a></td>
+</tr>
+<tr>
+<td>pętla nadzorcy (co 1 s)</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L114">src/supervisor.c:114</a></td>
+</tr>
+<tr>
+<td>zamykanie systemu</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L119">src/supervisor.c:119</a></td>
+</tr>
+<tr>
+<td>restart procesu na polecenie</td>
+<td>P8 <code>cmd_restart()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L130">src/p8_admin.c:130</a></td>
+</tr>
+<tr>
+<td><code>shutdown</code> z konsoli</td>
+<td>P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L197">src/p8_admin.c:197</a> (SIGTERM do nadzorcy)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="komunikacja-i-synchronizacja">Komunikacja i synchronizacja</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pytanie</th>
+<th>Odpowiedź</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tworzenie pamięci, semaforów, kolejek</td>
+<td><code>ipc_create()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L34">src/common.c:34</a></td>
+</tr>
+<tr>
+<td>dołączenie <code>pvsim</code> do pamięci</td>
+<td><code>ipc_attach()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L82">src/common.c:82</a></td>
+</tr>
+<tr>
+<td>usuwanie obiektów IPC</td>
+<td><code>ipc_destroy()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L93">src/common.c:93</a></td>
+</tr>
+<tr>
+<td>sekcja krytyczna</td>
+<td><code>lock_state()</code> / <code>unlock_state()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L111">src/common.c:111</a></td>
+</tr>
+<tr>
+<td>zmiana maski przyczyn</td>
+<td><code>set_cond()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L123">src/common.c:123</a></td>
+</tr>
+<tr>
+<td>budzenie sterowników</td>
+<td><code>notify_controllers()</code> / <code>wait_for_data()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L131">src/common.c:131</a></td>
+</tr>
+<tr>
+<td>bufor: wstawianie / pobieranie</td>
+<td><code>ring_put()</code> <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/ring.c#L17">src/ring.c:17</a>, <code>ring_get()</code> <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/ring.c#L59">src/ring.c:59</a></td>
+</tr>
+<tr>
+<td>wstawianie z limitem czasu (<code>pvsim</code>)</td>
+<td><code>ring_put_timed()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/ring.c#L38">src/ring.c:38</a></td>
+</tr>
+<tr>
+<td>wysyłanie zdarzeń (<code>O_NONBLOCK</code>, priorytet)</td>
+<td><code>send_event()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L182">src/common.c:182</a></td>
+</tr>
+<tr>
+<td>odbiór zdarzeń z limitem 0,5 s</td>
+<td>P7 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p7_alarm.c#L29">src/p7_alarm.c:29</a></td>
+</tr>
+<tr>
+<td>kolejka odpowiedzi konsoli</td>
+<td><code>pvctl</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvctl.c#L22">tools/pvctl.c:22</a>, odpowiedź <code>reply()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L25">src/p8_admin.c:25</a></td>
+</tr>
+<tr>
+<td>obsługa sygnałów</td>
+<td><code>setup_signals()</code>, <code>on_signal()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L147">src/common.c:147</a></td>
+</tr>
+<tr>
+<td>stan bezpieczny po SIGTERM</td>
+<td>koniec każdej <code>run_…()</code>, np. P2 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p2_grid.c#L52">src/p2_grid.c:52</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="problemy-wspobieznosci-etap-ii-punkty-ad">Problemy współbieżności (Etap II, punkty a–d)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rozwiązanie w kodzie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a) maska przyczyn</td>
+<td><code>set_cond()</code> zawsze między <code>lock_state()</code> a <code>unlock_state()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L123">src/common.c:123</a></td>
+</tr>
+<tr>
+<td>b) niespójny odczyt pomiarów</td>
+<td>kopia wszystkich potrzebnych pól w jednej sekcji, np. P3 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p3_inverter.c#L27">src/p3_inverter.c:27</a></td>
+</tr>
+<tr>
+<td>c) dwóch producentów w buforze</td>
+<td><code>ring.mutex</code> w <code>ring_put()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/ring.c#L17">src/ring.c:17</a></td>
+</tr>
+<tr>
+<td>d) licznik energii a <code>status</code></td>
+<td>P6 zwiększa pod semaforem <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p6_energy.c#L27">src/p6_energy.c:27</a>; P8 kopiuje cały stan pod semaforem <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L96">src/p8_admin.c:96</a></td>
+</tr>
+<tr>
+<td>pokaz data race</td>
+<td><code>race_demo</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/race_demo.c#L38">tools/race_demo.c:38</a></td>
+</tr>
+<tr>
+<td>kolejność semaforów w buforze</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/ring.c#L17">src/ring.c:17</a></td>
+</tr>
+<tr>
+<td><code>pvsim</code> nie wisi po zamknięciu systemu</td>
+<td><code>ring_put_timed()</code> + <code>farm_alive()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L158">tools/pvsim.c:158</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zabezpieczenia">Zabezpieczenia</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pytanie</th>
+<th>Odpowiedź</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sprawdzanie hasła (<code>crypt</code>)</td>
+<td><code>check_password()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L44">src/p8_admin.c:44</a></td>
+</tr>
+<tr>
+<td>logowanie, opóźnienie po błędnym haśle</td>
+<td>P8 <code>handle()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L153">src/p8_admin.c:153</a></td>
+</tr>
+<tr>
+<td>blokada poleceń bez logowania</td>
+<td><a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L164">src/p8_admin.c:164</a></td>
+</tr>
+<tr>
+<td>hasło bez echa</td>
+<td><code>getpass()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvctl.c#L43">tools/pvctl.c:43</a></td>
+</tr>
+<tr>
+<td>podpis HMAC pakietu</td>
+<td><code>pvsim</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L155">tools/pvsim.c:155</a></td>
+</tr>
+<tr>
+<td>sprawdzenie podpisu</td>
+<td>P9 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p9_netgw.c#L62">src/p9_netgw.c:62</a></td>
+</tr>
+<tr>
+<td>ochrona przed replay</td>
+<td>P9 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p9_netgw.c#L74">src/p9_netgw.c:74</a>, znacznik – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L36">tools/pvsim.c:36</a></td>
+</tr>
+<tr>
+<td>prawa 0600</td>
+<td><code>ipc_create()</code> – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/common.c#L43">src/common.c:43</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="cwiczenie-przed-obrona">Ćwiczenie przed obroną</h2>
+<p>Zakryj prawą kolumnę i odpowiadaj na głos: <em>plik → funkcja → co tam się dzieje</em>. Potem otwórz plik
+i znajdź to miejsce w mniej niż 10 sekund (Ctrl+F po nazwie funkcji <code>run_…</code>, <code>ring_…</code>, <code>cmd_…</code>).</p>
+    </article>
+    <footer class="pager"><a class="prev" href="12_pytania_na_obrone.html">← 12. Pytania na obronę – ściąga</a></footer>
+  </main>
+</div>
+</body>
+</html>

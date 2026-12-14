@@ -2,7 +2,9 @@
 
 **Tytuł:** Farma fotowoltaiczna (PV farm control)
 
-**Skład grupy:** _(uzupełnić)_
+**Identyfikator grupy:** L1
+
+**Skład grupy:** Szymon Koko, Maciej Janaszkiewicz, Arkadiusz Gajda
 
 ## 1. Opis problemu
 
@@ -95,7 +97,7 @@ Alarm = najwyższy poziom spośród aktywnych przyczyn (maska bitów `cond`). Op
 |---|---|---|
 | data race | jednoczesny zapis/odczyt pól shm, maska `cond` (`|=` z kilku procesów), indeksy bufora | sekcja krytyczna: semafor binarny `/pv_state`, `ring.mutex`; demonstracja `race_demo` |
 | przepełniony / pusty bufor | producent szybszy niż konsument | semafory zliczające `empty`, `full` |
-| zakleszczenie | zła kolejność semaforów w buforze; dwa zamki | najpierw `empty/full`, potem `mutex`; nigdy dwóch zamków naraz |
+| zakleszczenie | zła kolejność semaforów w buforze; dwa zamki; `pvsim` na pełnym buforze po zamknięciu systemu | najpierw `empty/full`, potem `mutex`; nigdy dwóch zamków naraz; zdarzenia po `unlock_state()`; `pvsim` czeka z limitem czasu (`sem_timedwait`) |
 | proces zabity w sekcji krytycznej | `kill -9` | zatrzymanie przez `SIGTERM` + flagę – proces kończy pętlę poza sekcją |
 | zombie | zakończone dziecko | `waitpid(WNOHANG)` co sekundę |
 | zablokowanie sterownika na pełnej kolejce | `mq_send` | `O_NONBLOCK` |
@@ -117,3 +119,11 @@ UDP – bo pomiary są cykliczne: zgubiony pakiet zastąpi kolejny, a brak retra
   nie nowsze od ostatnio przyjętego oraz starsze/nowsze niż 2 s od swojego zegara.
 - Obiekty IPC i pliki z prawami 0600.
 - Ograniczenia: UDP nie jest szyfrowany (pełne rozwiązanie: DTLS); wymagane zsynchronizowane zegary (±2 s).
+
+## 8. Ograniczenia
+
+- Jeśli proces zginie (`kill -9`) w trakcie trzymania `/pv_state`, semafor zostanie zajęty i system
+  stanie. Rozwiązaniem byłby `pthread_mutex` z atrybutem `PTHREAD_MUTEX_ROBUST`.
+- Gdy symulator przestanie wysyłać dane, system pracuje na ostatnich pomiarach (brak limitu czasu
+  ważności pomiaru).
+- Pakiety UDP są podpisane, ale nie szyfrowane (pełne rozwiązanie: DTLS).

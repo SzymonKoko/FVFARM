@@ -29,8 +29,9 @@
       <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
   </nav>
   <main>
     <article>
@@ -50,7 +51,7 @@ jest <strong>wspólna</strong> – dlatego nadzorca tworzy ją przed <code>fork(
 <p><strong><code>waitpid()</code></strong> odbiera kod wyjścia zakończonego dziecka. Bez tego dziecko zostaje <strong>zombie</strong>.</p>
 <figure><a href="diagrams/fork_waitpid.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/fork_waitpid.svg" alt="Cykl życia procesu w projekcie: fork → praca → zombie → waitpid → restart (maks. 5 razy)" loading="lazy"></a><figcaption>Cykl życia procesu w projekcie: fork → praca → zombie → waitpid → restart (maks. 5 razy)</figcaption></figure>
 <h2 id="w-projekcie">W projekcie</h2>
-<h3 id="uruchomienie-procesu-srcsupervisorc32">Uruchomienie procesu – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/supervisor.c#L32">src/supervisor.c:32</a></h3>
+<h3 id="uruchomienie-procesu-srcsupervisorc32">Uruchomienie procesu – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L32">src/supervisor.c:32</a></h3>
 <div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">start_process</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">id</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="kt">pid_t</span><span class="w"> </span><span class="n">pid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fork</span><span class="p">();</span>
@@ -76,7 +77,7 @@ jest <strong>wspólna</strong> – dlatego nadzorca tworzy ją przed <code>fork(
 
 <p><code>FUNCS</code> to tablica funkcji (<code>run_sensors</code>, <code>run_grid</code>, …) – każde dziecko wykonuje swoją.
 Wszystko jest w jednym programie, więc nie potrzebujemy <code>exec()</code>.</p>
-<h3 id="tablica-procesow-includepvh109">Tablica procesów – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/include/pv.h#L109">include/pv.h:109</a></h3>
+<h3 id="tablica-procesow-includepvh109">Tablica procesów – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h#L109">include/pv.h:109</a></h3>
 <div class="code"><pre><span></span><code><span class="k">typedef</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">PS_NONE</span><span class="p">,</span><span class="w"> </span><span class="n">PS_RUNNING</span><span class="p">,</span><span class="w"> </span><span class="n">PS_EXITED</span><span class="p">,</span><span class="w"> </span><span class="n">PS_FAILED</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">proc_state_t</span><span class="p">;</span>
 
 <span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
@@ -94,7 +95,7 @@ P1  sensors   3898    RUNNING  0
 P5  thermal   4425    RUNNING  1
 </code></pre></div>
 
-<h3 id="odbieranie-zakonczonych-procesow-i-restart-srcsupervisorc55">Odbieranie zakończonych procesów i restart – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/supervisor.c#L55">src/supervisor.c:55</a></h3>
+<h3 id="odbieranie-zakonczonych-procesow-i-restart-srcsupervisorc55">Odbieranie zakończonych procesów i restart – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L55">src/supervisor.c:55</a></h3>
 <div class="code"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">((</span><span class="n">pid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">waitpid</span><span class="p">(</span><span class="mi">-1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">WNOHANG</span><span class="p">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="p">...</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">WIFSIGNALED</span><span class="p">(</span><span class="n">status</span><span class="p">))</span>
@@ -112,17 +113,17 @@ P5  thermal   4425    RUNNING  1
 <li>W pętli, bo naraz mogło zakończyć się kilka procesów.</li>
 <li>Limit 5 restartów – potem stan <code>PS_FAILED</code>.</li>
 </ul>
-<p>Pętla nadzorcy sprawdza to co sekundę – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/supervisor.c#L114">src/supervisor.c:114</a>:</p>
+<p>Pętla nadzorcy sprawdza to co sekundę – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L114">src/supervisor.c:114</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stop_flag</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
 <span class="w">    </span><span class="n">collect_children</span><span class="p">();</span>
 <span class="p">}</span>
 </code></pre></div>
 
-<h3 id="restart-na-polecenie-operatora-srcp8_adminc138">Restart na polecenie operatora – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L138">src/p8_admin.c:138</a></h3>
+<h3 id="restart-na-polecenie-operatora-srcp8_adminc138">Restart na polecenie operatora – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L138">src/p8_admin.c:138</a></h3>
 <p><code>restart thermal</code> → P8 wysyła <code>kill(pid, SIGTERM)</code> → P5 kończy pętlę, wyłącza wentylator, wychodzi →
 nadzorca w <code>waitpid</code> widzi koniec → <code>start_process()</code> → nowy PID, <code>RESTARTY = 1</code>.</p>
-<h3 id="zamkniecie-srcsupervisorc119">Zamknięcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/supervisor.c#L119">src/supervisor.c:119</a></h3>
+<h3 id="zamkniecie-srcsupervisorc119">Zamknięcie – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/supervisor.c#L119">src/supervisor.c:119</a></h3>
 <p><code>SIGTERM</code> do wszystkich dzieci, potem <code>while (wait(NULL) &gt; 0);</code> – czekamy na każde dziecko,
 na końcu <code>ipc_destroy()</code>.</p>
 <h2 id="pokaz">Pokaz</h2>

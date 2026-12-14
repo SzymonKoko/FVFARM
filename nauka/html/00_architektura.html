@@ -29,8 +29,9 @@
       <li><a href="10_kryptografia.html">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
   </nav>
   <main>
     <article>
@@ -45,7 +46,7 @@
 </ul>
 <p>Czujniki symuluje osobny program <code>pvsim</code> – to „otoczenie”, nie część systemu.</p>
 <figure><a href="diagrams/architektura.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/architektura.svg" alt="Architektura: przepływ danych czujników, pamięć dzielona, kolejki i sygnały" loading="lazy"></a><figcaption>Architektura: przepływ danych czujników, pamięć dzielona, kolejki i sygnały</figcaption></figure>
-<h2 id="nazwy-obiektow-ipc-includepvh16">Nazwy obiektów IPC – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/include/pv.h#L16">include/pv.h:16</a></h2>
+<h2 id="nazwy-obiektow-ipc-includepvh16">Nazwy obiektów IPC – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/include/pv.h#L16">include/pv.h:16</a></h2>
 <div class="code"><pre><span></span><code><span class="cp">#define SHM_NAME      "/pv_shm"       </span><span class="cm">/* pamięć dzielona                         */</span>
 <span class="cp">#define SEM_STATE     "/pv_state"     </span><span class="cm">/* semafor nazwany chroniący stan systemu  */</span>
 <span class="cp">#define MQ_EVENTS     "/pv_events"    </span><span class="cm">/* kolejka zdarzeń:   P1..P8 -&gt; P7 alarm   */</span>
@@ -55,7 +56,7 @@
 
 <p>W trakcie pracy: <code>ls -l /dev/shm /dev/mqueue</code>.</p>
 <h2 id="wzorzec-petli-sterownika-p2p5">Wzorzec pętli sterownika (P2–P5)</h2>
-<p>Wszystkie sterowniki wyglądają tak samo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p2_grid.c#L16">src/p2_grid.c:16</a>:</p>
+<p>Wszystkie sterowniki wyglądają tak samo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p2_grid.c#L16">src/p2_grid.c:16</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stop_flag</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">                  </span><span class="c1">// stop_flag ustawia sygnał SIGTERM</span>
 <span class="w">    </span><span class="n">wait_for_data</span><span class="p">(</span><span class="n">P_GRID</span><span class="p">);</span><span class="w">            </span><span class="c1">// śpij na semaforze, aż P1 opublikuje dane</span>
 <span class="w">    </span><span class="n">lock_state</span><span class="p">();</span><span class="w">                     </span><span class="c1">// 1. odczyt wspólnych danych (krótko)</span>
@@ -72,10 +73,10 @@
 
 <h2 id="przepyw-jednego-komunikatu-wiatr-25-ms">Przepływ jednego komunikatu (wiatr 25 m/s)</h2>
 <ol>
-<li><code>pvsim</code> → <code>ring_put_timed()</code> wstawia <code>{S_WIND, 25}</code> do bufora (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvsim.c#L158">tools/pvsim.c:158</a>).</li>
-<li>P1 → <code>ring_get()</code>, zakres OK → pod semaforem <code>meas[S_WIND] = 25</code> → <code>notify_controllers()</code> (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p1_sensors.c#L27">src/p1_sensors.c:27</a>).</li>
-<li>P4 budzi się, widzi <code>wind &gt; 18</code> → <code>trk = STOW</code>, bit <code>C_WIND</code>, zdarzenie WARN (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p4_tracker.c#L38">src/p4_tracker.c:38</a>).</li>
-<li>P7 odbiera zdarzenie z kolejki, wypisuje je; z maski <code>cond</code> wylicza alarm WARN (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p7_alarm.c#L38">src/p7_alarm.c:38</a>).</li>
+<li><code>pvsim</code> → <code>ring_put_timed()</code> wstawia <code>{S_WIND, 25}</code> do bufora (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L158">tools/pvsim.c:158</a>).</li>
+<li>P1 → <code>ring_get()</code>, zakres OK → pod semaforem <code>meas[S_WIND] = 25</code> → <code>notify_controllers()</code> (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p1_sensors.c#L27">src/p1_sensors.c:27</a>).</li>
+<li>P4 budzi się, widzi <code>wind &gt; 18</code> → <code>trk = STOW</code>, bit <code>C_WIND</code>, zdarzenie WARN (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p4_tracker.c#L38">src/p4_tracker.c:38</a>).</li>
+<li>P7 odbiera zdarzenie z kolejki, wypisuje je; z maski <code>cond</code> wylicza alarm WARN (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p7_alarm.c#L38">src/p7_alarm.c:38</a>).</li>
 </ol>
 <h2 id="decyzje-do-obrony">Decyzje do obrony</h2>
 <ul>

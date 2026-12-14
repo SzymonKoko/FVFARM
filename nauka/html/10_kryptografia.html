@@ -29,8 +29,9 @@
       <li><a href="10_kryptografia.html" aria-current="page">10. Kryptografia – gotowe biblioteki: OpenSSL i libcrypt</a></li>
       <li><a href="11_algorytm_sterowania.html">11. Algorytm sterowania</a></li>
       <li><a href="12_pytania_na_obrone.html">12. Pytania na obronę – ściąga</a></li>
+      <li><a href="13_mapa_kodu.html">13. Mapa kodu – „który plik / która funkcja odpowiada za…?”</a></li>
     </ol>
-    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/c193ff5ed071606a12fe39fe0fc64e29b399c2d6">c193ff5</a></p>
+    <p class="commit">Kod: commit <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/tree/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c">f7325b5</a></p>
   </nav>
   <main>
     <article>
@@ -85,7 +86,7 @@
 <div class="code"><pre><span></span><code>admin:$6$Zt2iN0k1ydvBEQJm$9n1Hq...dlugi_hash...
 </code></pre></div>
 
-<p>Sprawdzanie w P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L44">src/p8_admin.c:44</a>:</p>
+<p>Sprawdzanie w P8 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L44">src/p8_admin.c:44</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">check_password</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">user</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">pass</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">    </span><span class="p">...</span>
@@ -100,21 +101,21 @@
 <p><code>crypt(hasło, zapisany_hash)</code> odczytuje z zapisanego hasha algorytm (<code>$6$</code>) i sól, liczy hash
 podanego hasła tą samą metodą. Jeśli wynik jest identyczny, hasło jest poprawne. Hasło nigdzie nie
 jest zapisane.</p>
-<p>Dodatkowo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p8_admin.c#L146">src/p8_admin.c:146</a>:</p>
+<p>Dodatkowo – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p8_admin.c#L146">src/p8_admin.c:146</a>:</p>
 <ul>
 <li>bez zalogowania P8 odrzuca polecenia („najpierw: login”),</li>
 <li>błędne hasło → zdarzenie WARN w dzienniku i <code>sleep(1)</code> (utrudnia zgadywanie),</li>
 <li>komunikat „błędny login <strong>lub</strong> hasło” nie zdradza, czy użytkownik istnieje,</li>
-<li><code>pvctl</code> czyta hasło funkcją <code>getpass()</code> – bez wyświetlania na ekranie (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvctl.c#L43">tools/pvctl.c:43</a>).</li>
+<li><code>pvctl</code> czyta hasło funkcją <code>getpass()</code> – bez wyświetlania na ekranie (<a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvctl.c#L43">tools/pvctl.c:43</a>).</li>
 </ul>
 <h2 id="2-podpis-pakietow-udp-hmac-sha256-z-openssl">2. Podpis pakietów UDP – HMAC-SHA256 z OpenSSL</h2>
 <figure><a href="diagrams/hmac.svg" target="_blank" title="Otwórz w pełnym rozmiarze"><img src="diagrams/hmac.svg" alt="HMAC: nadawca podpisuje dane razem ze znacznikiem czasu ts_us, odbiorca liczy podpis jeszcze raz, porównuje go w stałym czasie, a potem sprawdza, czy pakiet jest świeży" loading="lazy"></a><figcaption>HMAC: nadawca podpisuje dane razem ze znacznikiem czasu ts_us, odbiorca liczy podpis jeszcze raz, porównuje go w stałym czasie, a potem sprawdza, czy pakiet jest świeży</figcaption></figure>
-<p>Nadawca (<code>pvsim</code>) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvsim.c#L155">tools/pvsim.c:155</a>:</p>
+<p>Nadawca (<code>pvsim</code>) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L155">tools/pvsim.c:155</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">HMAC</span><span class="p">(</span><span class="n">EVP_sha256</span><span class="p">(),</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="o">&amp;</span><span class="n">pkt</span><span class="p">,</span>
 <span class="w">     </span><span class="n">offsetof</span><span class="p">(</span><span class="n">udp_packet_t</span><span class="p">,</span><span class="w"> </span><span class="n">mac</span><span class="p">),</span><span class="w"> </span><span class="n">pkt</span><span class="p">.</span><span class="n">mac</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">);</span>
 </code></pre></div>
 
-<p>Odbiorca (P9) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p9_netgw.c#L57">src/p9_netgw.c:57</a>:</p>
+<p>Odbiorca (P9) – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p9_netgw.c#L57">src/p9_netgw.c:57</a>:</p>
 <div class="code"><pre><span></span><code><span class="cm">/* weryfikacja podpisu HMAC-SHA256 (OpenSSL) */</span>
 <span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">mac</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span>
 <span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">mac_len</span><span class="p">;</span>
@@ -139,14 +140,14 @@ po drodze albo wysłany przez kogoś bez klucza zostaje odrzucony.</p>
 ponownie później – podpis dalej jest poprawny, więc bez dodatkowej ochrony wywołałby awarię falownika.</p>
 <p>Dlatego każdy pakiet ma <strong>znacznik czasu <code>ts_us</code></strong> (mikrosekundy od 1970, ściśle rosnący), objęty
 podpisem HMAC. Nadawca bierze go z zegara, a gdy dwa pakiety wypadną w tej samej mikrosekundzie,
-dodaje 1 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/tools/pvsim.c#L36">tools/pvsim.c:36</a>:</p>
+dodaje 1 – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/tools/pvsim.c#L36">tools/pvsim.c:36</a>:</p>
 <div class="code"><pre><span></span><code><span class="n">clock_gettime</span><span class="p">(</span><span class="n">CLOCK_REALTIME</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">t</span><span class="p">);</span>
 <span class="kt">uint64_t</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint64_t</span><span class="p">)</span><span class="n">t</span><span class="p">.</span><span class="n">tv_sec</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1000000u</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="kt">uint64_t</span><span class="p">)</span><span class="n">t</span><span class="p">.</span><span class="n">tv_nsec</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1000u</span><span class="p">;</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">now</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">last</span><span class="p">)</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="k">return</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">now</span><span class="p">;</span>
 </code></pre></div>
 
-<p>Bramka P9 po sprawdzeniu podpisu odrzuca pakiet, gdy – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/c193ff5ed071606a12fe39fe0fc64e29b399c2d6/src/p9_netgw.c#L74">src/p9_netgw.c:74</a>:</p>
+<p>Bramka P9 po sprawdzeniu podpisu odrzuca pakiet, gdy – <a target="_blank" rel="noopener" href="https://github.com/SzymonKoko/FVFARM/blob/f7325b5fb8e64bee5134c7edb3aa01b19d5d039c/src/p9_netgw.c#L74">src/p9_netgw.c:74</a>:</p>
 <div class="code"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ts</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">last_ts</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">age</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">UDP_MAX_AGE_US</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">age</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="o">-</span><span class="n">UDP_MAX_AGE_US</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="cm">/* ODRZUCONO - powtórzony lub nieaktualny */</span>
 <span class="p">}</span>
