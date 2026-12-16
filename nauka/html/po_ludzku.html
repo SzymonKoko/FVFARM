@@ -43,8 +43,7 @@
 <nav>
   <b>FVFARM po ludzku</b>
   <a href="#start">Jak z tego korzystać</a>
-  <a href="#grupy"><b>🔥 Pytania od grup</b></a>
-  <a href="#sk"><b>⭐ Sekcja krytyczna</b></a>
+  <a href="#obrona"><b>🎯 Obrona – pytania</b></a>
   <a href="#o-co-chodzi">1. O co chodzi</a>
   <a href="#ekipa">2. Kto jest kim (procesy)</a>
   <a href="#narzedzia">3. Pięć sposobów rozmowy</a>
@@ -71,41 +70,139 @@
 <b>po ludzku</b> (porównanie z życia), <b>jak to jest u nas</b> i <b>zdanie na obronę</b>.
 Kodu prawie nie ma – jest tylko wskazówka, w którym pliku szukać. Szczegóły zawsze możesz doczytać
 w oryginalnych materiałach.</p>
-<p class="muted">Kolejność nauki: 1–4 (obraz całości) → 5–10 (rdzeń, najważniejsze) → 11–15 → 16–18 (powtórka).</p>
+<p class="muted">Przed obroną zacznij od rozdziału 🎯 Obrona. Kolejność nauki reszty: 1–4 (obraz całości) → 5–10 (rdzeń, najważniejsze) → 11–15 → 16–18 (powtórka).</p>
 
 <!-- ================================================================ -->
-<h2 id="grupy" style="border-top-color:var(--accent)">🔥 Pytania z obrony (16.12)</h2>
+<h2 id="obrona" style="border-top-color:var(--accent)">🎯 Obrona – pytania prowadzącego</h2>
+<table>
+<tr><th>Termin I</th><td>16.12.2026 – pytania poniżej</td></tr>
+<tr><th>Termin II</th><td>styczeń 2027 (data do ustalenia)</td></tr>
+</table>
+<p>Prowadzący pyta o <b>teorię z wykładu</b> i o to, <b>gdzie i jak jest to w naszym kodzie</b>. Najwięcej pytań dotyczy semaforów i sekcji krytycznej.
+Ten rozdział zbiera wszystko w jednym miejscu: najpierw lista pytań, potem odpowiedzi.</p>
 
-<h3>1. Dlaczego wejście do sekcji krytycznej jest w pętli? Kiedy to potrzebne?</h3>
-<p>W <code>common.c</code>:</p>
-<pre><code>void lock_state(void)
-{
-    while (sem_wait(state_sem) == -1 &amp;&amp; errno == EINTR)
-        ;
-}</code></pre>
+<h3>Pytania, które padły (termin I)</h3>
+<ol>
+<li><a href="#o-ujemne">Semafor ma wartość −3 i ktoś robi sem_post – co się dzieje?</a> (wartości ujemne – definicja z wykładu)</li>
+<li><a href="#o-waitpost">Wytłumacz dokładnie sem_wait i sem_post.</a></li>
+<li><a href="#o-bufor">Po co są trzy semafory mutex, empty i full? – trzeba narysować.</a></li>
+<li><a href="#o-petla">Dlaczego wejście do sekcji krytycznej jest w pętli? Kiedy to jest potrzebne?</a></li>
+<li><a href="#o-16">Bufor ma 16 miejsc, a mogłoby być np. 16 paneli – co trzeba by zmienić?</a></li>
+<li><a href="#o-fork">Jaki wpływ ma fork na pamięć dzieloną i semafory? Dlaczego procesy po fork mają do nich dostęp?</a></li>
+<li><a href="#o-krypto">Jak działa cała kryptografia w projekcie?</a></li>
+<li><a href="#o-sk">Co to sekcja krytyczna, po co jest, co w niej macie i gdzie jest w kodzie?</a></li>
+</ol>
+
+<!-- ---------------- SEMAFORY - TEORIA ---------------- -->
+<h3 id="o-teoria">A. Semafory – teoria z wykładu (tego nie było w pozostałych rozdziałach)</h3>
+
+<p><b>Kto i skąd.</b> Semafor wymyślił <b>Dijkstra</b> (1965). Operacje nazwał <b>P</b> i <b>V</b>
+(z niderlandzkiego: <i>proberen</i> – próbuj, <i>verhogen</i> – zwiększ). W POSIX: <b>P = sem_wait</b>, <b>V = sem_post</b>.
+Spotyka się też nazwy <i>wait / signal</i> albo <i>down / up</i> – to ciągle to samo.</p>
+
+<p><b>Semafor = liczba całkowita + kolejka procesów, które czekają.</b> Obie operacje są <b>niepodzielne (atomowe)</b> – wykonuje je system operacyjny
+tak, że żaden inny proces nie wejdzie w ich środek.</p>
+
+<h4 id="o-ujemne">Definicja z wartościami ujemnymi (wykład)</h4>
+<pre><code>P(S):  S = S - 1
+       jeśli S &lt; 0:  wstaw proces do kolejki semafora i uśpij go
+
+V(S):  S = S + 1
+       jeśli S &lt;= 0: wyjmij jeden proces z kolejki i obudź go</code></pre>
+<p><b>Co oznacza wartość:</b></p>
+<table>
+<tr><th>Wartość S</th><th>Znaczenie</th></tr>
+<tr><td><b>S &gt; 0</b></td><td>tyle jest wolnych „sztuk” – tyle procesów może jeszcze wejść bez czekania</td></tr>
+<tr><td><b>S = 0</b></td><td>nic wolnego, ale <b>nikt nie czeka</b></td></tr>
+<tr><td><b>S &lt; 0</b></td><td><b>|S| procesów czeka</b> w kolejce, np. −3 = trzy procesy śpią</td></tr>
+</table>
+
+<p><b>Pytanie z obrony: S = −3, ktoś robi sem_post.</b></p>
+<ol>
+<li>S = −3 + 1 = <b>−2</b>.</li>
+<li>Ponieważ S ≤ 0, ktoś czekał → system <b>budzi jeden proces</b> z kolejki; ten proces przechodzi przez swoje P i wchodzi dalej.</li>
+<li>W kolejce zostają <b>2</b> procesy (|−2| = 2).</li>
+</ol>
+<div class="obrona">Wartość −3 oznacza, że trzy procesy czekają w kolejce semafora. sem_post zwiększa wartość do −2 i budzi jeden z nich – ten wchodzi do sekcji, a dwa dalej czekają.</div>
+
+<p><b>Przykład krok po kroku (semafor binarny, start 1, trzy procesy):</b></p>
+<table>
+<tr><th>Operacja</th><th>S</th><th>Co się dzieje</th><th>Czekają</th></tr>
+<tr><td>start</td><td>1</td><td>wolne</td><td>–</td></tr>
+<tr><td>A: P</td><td>0</td><td>A wchodzi</td><td>–</td></tr>
+<tr><td>B: P</td><td>−1</td><td>B zasypia</td><td>B</td></tr>
+<tr><td>C: P</td><td>−2</td><td>C zasypia</td><td>B, C</td></tr>
+<tr><td>A: V</td><td>−1</td><td>budzi B, B wchodzi</td><td>C</td></tr>
+<tr><td>B: V</td><td>0</td><td>budzi C, C wchodzi</td><td>–</td></tr>
+<tr><td>C: V</td><td>1</td><td>wolne</td><td>–</td></tr>
+</table>
+
+<h4>Druga definicja – wartość nigdy ujemna (tak działa POSIX w naszym kodzie)</h4>
+<pre><code>P(S):  jeśli S &gt; 0:  S = S - 1
+       w przeciwnym razie: uśpij proces, aż S &gt; 0, wtedy S = S - 1
+
+V(S):  jeśli ktoś czeka: obudź jeden proces
+       w przeciwnym razie: S = S + 1</code></pre>
+<p>Działanie jest <b>takie samo</b>, różni się tylko zapis: przy wartości 0 procesy czekają, a ich liczbę system trzyma osobno.
+Ciekawostka, która łączy obie definicje: <code>sem_getvalue()</code> w POSIX przy zajętym semaforze może zwrócić <b>0 albo liczbę ujemną,
+której wartość bezwzględna to liczba czekających procesów</b> – Linux zwraca 0.</p>
+<div class="obrona">Są dwie równoważne definicje. W klasycznej wartość może być ujemna i wtedy oznacza liczbę czekających. W POSIX wartość nie spada poniżej zera, a czekający są liczeni osobno. Działanie jest to samo.</div>
+
+<h4 id="o-waitpost">sem_wait i sem_post – pełne wyjaśnienie</h4>
 <ul>
-<li><code>sem_wait</code> może zostać <b>przerwany przez sygnał</b> (np. SIGTERM). Wtedy zwraca <b>−1</b> i ustawia <code>errno = EINTR</code> – <b>klucza NIE dostał</b>.</li>
-<li>Gdyby nie było pętli, proces wszedłby do sekcji krytycznej <b>bez klucza</b> → data race, a potem zrobiłby <code>sem_post</code>, choć nic nie brał → semafor miałby wartość 2 i <b>dwa procesy naraz</b> weszłyby do sekcji.</li>
-<li>Pętla: „przerwało mnie? – próbuję jeszcze raz”, aż naprawdę dostanie klucz.</li>
-<li>Dlaczego w ogóle sygnał przerywa? Bo celowo <b>nie ustawiamy <code>SA_RESTART</code></b> – chcemy, żeby SIGTERM przerywał czekanie w innych miejscach (np. <code>wait_for_data</code>, <code>mq_receive</code>), żeby proces szybko zauważył flagę i się zakończył.</li>
-<li>Ten sam wzór jest przy <code>ring.mutex</code> w <code>ring.c</code>. Za to <code>sem_wait(empty/full)</code> w buforze <b>nie</b> jest w pętli – tam przerwanie sygnałem jest pożądane (zwraca −1, proces wraca do pętli głównej i widzi <code>stop_flag</code>).</li>
+<li><b>sem_wait (P)</b> – „chcę wejść / biorę jedną sztukę”. Jest wolne → zmniejsza i idzie dalej. Nie ma → proces trafia do <b>kolejki semafora</b> i <b>śpi</b> (stan oczekujący, nie zużywa procesora).</li>
+<li><b>sem_post (V)</b> – „oddaję jedną sztukę”. Zwiększa wartość; jeśli ktoś czeka – <b>budzi jeden</b> proces. sem_post <b>nigdy nie czeka</b>.</li>
+<li><b>Niepodzielność</b> – „sprawdź i zmniejsz” dzieje się w jednym kroku. Gdyby nie, dwa procesy mogłyby naraz zobaczyć „1” i oba wejść.</li>
+<li>sem_post może zrobić <b>dowolny proces</b>, nie tylko ten, który zrobił sem_wait – dlatego semafor nadaje się też do budzenia innych (u nas: P1 budzi sterowniki).</li>
+<li>Inne wersje: <code>sem_trywait</code> – jak sem_wait, ale gdy brak, nie czeka, tylko zwraca błąd; <code>sem_timedwait</code> – czeka najwyżej do podanej godziny (u nas pvsim, 1 s).</li>
 </ul>
-<div class="obrona">Sygnał może przerwać sem_wait – wtedy zwraca −1 z EINTR i proces nie ma klucza. Do sekcji krytycznej musimy wejść z kluczem, więc ponawiamy próbę w pętli. Sygnały przerywają czekanie, bo nie używamy SA_RESTART.</div>
 
-<h3>2. Bufor ma 16 miejsc – a gdyby było np. 16 paneli / więcej czujników? Co zmienić?</h3>
+<h4>Aktywne czekanie a blokowanie</h4>
+<p><b>Aktywne czekanie</b> (busy waiting, spinlock): <code>while (zajete) ;</code> – proces kręci się w pętli i zużywa procesor.
+<b>Semafor blokuje</b>: proces śpi w kolejce i system go budzi – procesor jest wolny dla innych. Dlatego używamy semaforów.</p>
+
+<h4>Kolejka czekających i zagłodzenie</h4>
+<p><b>Semafor silny</b> budzi procesy w kolejności przyjścia (FIFO) – każdy w końcu wejdzie.
+<b>Semafor słaby</b> budzi dowolny proces – któryś może czekać w nieskończoność: to <b>zagłodzenie</b>.
+POSIX nie gwarantuje FIFO (przy szeregowaniu z priorytetami budzi proces o najwyższym priorytecie).</p>
+
+<h4>Rodzaje i zastosowania</h4>
+<table>
+<tr><th>Rodzaj</th><th>Wartości</th><th>Zastosowanie</th><th>U nas</th></tr>
+<tr><td><b>binarny</b></td><td>0 / 1 (start 1)</td><td>wzajemne wykluczanie – sekcja krytyczna</td><td><code>/pv_state</code>, <code>ring.mutex</code></td></tr>
+<tr><td><b>ogólny (zliczający)</b></td><td>0..N (start N)</td><td>liczenie zasobów</td><td><code>ring.empty</code> (16), <code>ring.full</code> (0)</td></tr>
+<tr><td><b>sygnalizacyjny</b></td><td>start 0</td><td>jeden proces czeka, drugi go budzi (kolejność zdarzeń)</td><td><code>notify[]</code> – P1 budzi P2–P5</td></tr>
+</table>
+<p><b>Semafor a mutex:</b> mutex ma właściciela – odblokować może tylko ten, kto zablokował. Semafor nie ma właściciela.</p>
+<p><b>Niezmiennik semafora:</b> S = S<sub>początkowe</sub> + (liczba wykonanych V) − (liczba zakończonych P). W buforze stąd: <code>empty + full = 16</code>.</p>
+
+<h4>Typowe błędy z semaforami</h4>
 <ul>
-<li><b>Bufor 16 to nie liczba paneli</b>, tylko ile komunikatów może <b>czekać</b> na P1. Teraz mamy <b>10 czujników</b>, pvsim co 0,5 s wysyła 10 komunikatów, a P1 odbiera je od razu – bufor nigdy się nie zapełnia.</li>
-<li>Przy większej farmie (np. 16 stringów, każdy z napięciem i prądem = 32+ pomiarów na cykl) jeden cykl nie zmieściłby się w buforze. Nic by nie zginęło (producent zaśnie na <code>empty</code>), ale producent by czekał i rosłyby opóźnienia.</li>
-<li><b>Co zmienić:</b>
-  <ol>
-  <li><code>RING_SIZE</code> w <code>pv.h</code> – jedna stała, np. 64. Reszta dostosuje się sama: rozmiar pamięci liczony jest przez <code>sizeof</code>, a <code>empty</code> startuje od <code>RING_SIZE</code>.</li>
-  <li>listę czujników (<code>S_COUNT</code>, tabela <code>SENSOR_INFO</code>) – nowe pomiary,</li>
-  <li>falowniki są teraz na sztywno dwa (A i B, tablice <code>[2]</code>, bity <code>C_INVA_FAULT</code>/<code>C_INVB_FAULT</code>) – trzeba by zrobić tablice N elementów i więcej bitów w masce alarmów.</li>
-  </ol></li>
+<li><b>Zapomniany sem_post</b> → semafor zostaje zajęty, reszta czeka w nieskończoność.</li>
+<li><b>sem_post bez sem_wait</b> (np. po przerwanym sem_wait) → wartość rośnie do 2 i dwa procesy wchodzą naraz – dlatego mamy pętlę z EINTR (pytanie 4).</li>
+<li><b>Zła kolejność dwóch semaforów</b> → zakleszczenie (bufor: najpierw empty/full, potem mutex).</li>
+<li><b>Proces zabity z zajętym semaforem</b> (kill -9) → semafor nigdy nie zostanie zwolniony.</li>
 </ul>
-<div class="obrona">Bufor 16 to pojemność kolejki komunikatów, nie liczba paneli. Przy 10 czujnikach w cyklu wystarcza. Przy większej farmie zwiększamy RING_SIZE w pv.h – reszta, łącznie z semaforem empty, dopasuje się sama – oraz rozszerzamy listę czujników i tablice falowników.</div>
 
-<h3>3. Po co mutex, empty i full? (narysuj!)</h3>
+<h4>Semafory POSIX – nazwany i nienazwany</h4>
+<table>
+<tr><th></th><th>nazwany</th><th>nienazwany</th></tr>
+<tr><td>tworzenie</td><td><code>sem_open("/pv_state", O_CREAT, 0600, 1)</code></td><td><code>sem_init(&amp;s, 1, wartość)</code></td></tr>
+<tr><td>gdzie</td><td>obiekt w systemie, <code>/dev/shm/sem.pv_state</code>, dostęp po nazwie</td><td>w pamięci dzielonej, obok danych; <b>1 = między procesami</b> (0 = tylko wątki jednego procesu)</td></tr>
+<tr><td>usuwanie</td><td><code>sem_close</code> + <code>sem_unlink</code></td><td><code>sem_destroy</code></td></tr>
+<tr><td>u nas</td><td><code>/pv_state</code></td><td><code>ring.mutex</code>, <code>ring.empty</code>, <code>ring.full</code>, <code>notify[]</code></td></tr>
+</table>
+<p>Wszystkie tworzy nadzorca w <code>common.c</code> → <code>ipc_create()</code>.</p>
+
+<h4>Klasyczne problemy synchronizacji (mogą zapytać z wykładu)</h4>
+<ul>
+<li><b>Producent–konsument</b> – mamy w projekcie (pytanie 3).</li>
+<li><b>Czytelnicy–pisarze</b> – wielu może czytać naraz, pisać tylko jeden i wtedy nikt nie czyta.</li>
+<li><b>Pięciu filozofów</b> – każdy potrzebuje dwóch widelców (dwóch semaforów); gdy wszyscy wezmą lewy, jest zakleszczenie. Rozwiązanie: stała kolejność brania albo najwyżej 4 przy stole.</li>
+</ul>
+
+<!-- ---------------- POZOSTAŁE PYTANIA ---------------- -->
+<h3 id="o-bufor">B. Po co mutex, empty i full? (narysuj!)</h3>
 <p><b>Rysunek do zrobienia na kartce:</b></p>
 <pre><code>  pvsim / P9                  BUFOR (16 miejsc)                 P1
  (producent)            [ ][ ][x][x][x][ ][ ]...[ ]          (konsument)
@@ -118,91 +215,78 @@ w oryginalnych materiałach.</p>
  sem_post(full) ───┼──────────── budzi P1 ──────────────>│
                    │<─────────── budzi pvsim ────────────┼── sem_post(empty)</code></pre>
 <ul>
-<li><b>empty</b> – producent nie wpisze do pełnego bufora (śpi, gdy 0).</li>
-<li><b>full</b> – konsument nie weźmie z pustego (śpi, gdy 0).</li>
+<li><b>empty</b> – producent nie wpisze do pełnego bufora (śpi, gdy brak miejsc). Pełny bufor → pvsim śpi na <b>empty</b>.</li>
+<li><b>full</b> – konsument nie weźmie z pustego (śpi, gdy brak danych). Pusty bufor → P1 śpi na <b>full</b>.</li>
 <li><b>mutex</b> – tylko jeden naraz zmienia <code>in</code>/<code>out</code>; potrzebny, bo producentów jest dwóch (pvsim i P9).</li>
-<li>Kolejność: <b>najpierw empty/full, potem mutex</b> – odwrotnie zakleszczenie.</li>
-<li><code>empty + full = 16</code> zawsze (poza chwilą w trakcie operacji).</li>
+<li>Kolejność: <b>najpierw empty/full, potem mutex</b>. Odwrotnie: producent bierze mutex, bufor pełny, zasypia z mutexem → P1 nie może wziąć mutexa, żeby zwolnić miejsce → zakleszczenie.</li>
+<li>Kod: <code>ring.c</code> → <code>ring_put()</code>, <code>ring_get()</code>.</li>
 </ul>
 
-<h3>4. Wytłumacz sem_wait i sem_post</h3>
+<h3 id="o-petla">C. Dlaczego wejście do sekcji krytycznej jest w pętli?</h3>
+<pre><code>void lock_state(void)
+{
+    while (sem_wait(state_sem) == -1 &amp;&amp; errno == EINTR)
+        ;
+}</code></pre>
 <ul>
-<li><b>sem_wait</b>: wartość &gt; 0 → zmniejsz o 1 i idź dalej; wartość = 0 → śpij (bez zużycia CPU) aż ktoś zrobi sem_post.</li>
-<li><b>sem_post</b>: zwiększ o 1; jeśli ktoś śpi – obudź jednego. Nigdy nie czeka.</li>
-<li>Sprawdzenie i zmniejszenie są <b>niepodzielne</b> – dwa procesy nie „zobaczą 1” naraz.</li>
-<li>Jeśli zapytają o <b>wartość ujemną</b> (np. −3): w klasycznej definicji z wykładu oznacza 3 czekające procesy; sem_post → −2 i budzi jednego. W POSIX wartość nie spada poniżej 0 – przy 0 procesy czekają, sem_post budzi jednego.</li>
+<li><code>sem_wait</code> może zostać <b>przerwany przez sygnał</b> (np. SIGTERM). Wtedy zwraca <b>−1</b>, <code>errno = EINTR</code> i <b>klucza nie dostał</b>.</li>
+<li>Bez pętli proces wszedłby do sekcji <b>bez klucza</b> (data race), a na wyjściu zrobiłby <code>sem_post</code>, choć nic nie wziął → wartość 2 → <b>dwa procesy naraz</b> w sekcji.</li>
+<li>Pętla = „przerwało mnie? próbuję jeszcze raz”, aż naprawdę dostanie klucz.</li>
+<li>Sygnał przerywa czekanie, bo celowo <b>nie ustawiamy SA_RESTART</b> – chcemy, żeby SIGTERM przerywał czekanie w innych miejscach (<code>wait_for_data</code>, <code>mq_receive</code>) i proces szybko się kończył.</li>
+<li>Ten sam wzór jest przy <code>ring.mutex</code>. Za to <code>sem_wait(empty/full)</code> <b>nie</b> jest w pętli – tam przerwanie jest pożądane: funkcja zwraca −1, proces wraca do pętli głównej i widzi <code>stop_flag</code>.</li>
 </ul>
+<div class="obrona">Sygnał może przerwać sem_wait – zwraca wtedy −1 z EINTR i proces nie ma klucza. Do sekcji krytycznej trzeba wejść z kluczem, więc ponawiamy w pętli. Sygnały przerywają czekanie, bo nie używamy SA_RESTART.</div>
 
-<h3>5. Jak działa cała kryptografia?</h3>
-<p><b>A. Hasło administratora</b></p>
+<h3 id="o-16">D. Bufor 16 miejsc – a gdyby było 16 paneli? Co zmienić?</h3>
+<ul>
+<li><b>16 to nie liczba paneli</b>, tylko ile komunikatów może <b>czekać</b> na P1. Mamy <b>10 czujników</b>; pvsim co 0,5 s wysyła 10 komunikatów, P1 odbiera je od razu – bufor się nie zapełnia.</li>
+<li>Przy większej farmie (np. 16 stringów × napięcie i prąd = 32+ pomiarów na cykl) cykl nie zmieści się w buforze. Nic nie zginie (producent zaśnie na <code>empty</code>), ale będzie czekał i wzrosną opóźnienia.</li>
+<li><b>Co zmienić:</b>
+  <ol>
+  <li><code>RING_SIZE</code> w <code>pv.h</code> – jedna stała. Reszta dopasuje się sama: rozmiar pamięci liczy <code>sizeof</code>, a <code>empty</code> startuje od <code>RING_SIZE</code>.</li>
+  <li>Listę czujników: <code>S_COUNT</code> i tabelę <code>SENSOR_INFO</code>.</li>
+  <li>Falowniki są na sztywno dwa (tablice <code>[2]</code>, bity <code>C_INVA_FAULT</code>/<code>C_INVB_FAULT</code>) – trzeba tablic N elementów i więcej bitów w masce alarmów.</li>
+  </ol></li>
+</ul>
+<div class="obrona">Bufor 16 to pojemność kolejki komunikatów, nie liczba paneli. Przy większej farmie zwiększamy RING_SIZE w pv.h – semafor empty i rozmiar pamięci dopasują się same – oraz rozszerzamy listę czujników i tablice falowników.</div>
+
+<h3 id="o-fork">E. Fork a pamięć dzielona i semafory</h3>
+<ul>
+<li>Po <code>fork()</code> dziecko dostaje <b>kopię</b> pamięci rodzica – zwykłe zmienne są od tej chwili osobne.</li>
+<li><b>Wyjątek: mapowanie <code>MAP_SHARED</code>.</b> Nadzorca robi <code>shm_open</code> + <code>mmap(..., MAP_SHARED, ...)</code> <b>przed</b> fork (<code>supervisor.c</code>: najpierw <code>ipc_create()</code>, potem <code>start_process()</code>). Dziecko dziedziczy mapowanie, które wskazuje na <b>tę samą fizyczną pamięć</b>. Wskaźnik <code>shm</code> u dziecka pokazuje te same dane.</li>
+<li><b>Semafory nienazwane</b> leżą w tej pamięci i mają <code>pshared = 1</code> → wszystkie procesy używają <b>tego samego</b> semafora.</li>
+<li><b>Semafor nazwany</b> <code>/pv_state</code> jest otwarty przed fork – dziecko dziedziczy otwarty uchwyt.</li>
+<li>pvsim nie jest dzieckiem nadzorcy, więc podłącza się po nazwie: <code>ipc_attach()</code>.</li>
+<li>Z <code>MAP_PRIVATE</code> każdy proces miałby własną kopię i zmian nie byłoby widać.</li>
+</ul>
+<div class="obrona">Fork kopiuje pamięć procesu, ale mapowanie MAP_SHARED zrobione przed fork jest dziedziczone i wskazuje na tę samą pamięć fizyczną. Semafory nienazwane leżą w tej pamięci z pshared = 1, więc dzieci używają tych samych semaforów. Semafor nazwany otwieramy przed fork, więc dzieci dziedziczą uchwyt.</div>
+
+<h3 id="o-krypto">F. Jak działa cała kryptografia?</h3>
+<p><b>1. Hasło administratora</b></p>
 <ol>
-<li><code>make setup</code> → <code>openssl passwd -6 hasło</code> losuje <b>sól</b> i liczy hash SHA-512 (tysiące rund) → plik <code>pvfarm.cred</code>: <code>admin:$6$sól$hash</code>.</li>
+<li><code>make setup</code> → <code>openssl passwd -6 hasło</code>: losuje <b>sól</b>, liczy hash SHA-512 (tysiące rund) → plik <code>pvfarm.cred</code>: <code>admin:$6$sól$hash</code>.</li>
 <li>Operator w pvctl: <code>login admin</code>, hasło wpisuje bez wyświetlania (<code>getpass</code>), pvctl wysyła je kolejką do P8.</li>
-<li>P8 w <code>check_password()</code>: <code>crypt(podane_hasło, zapisany_hash)</code> – crypt odczytuje z zapisanego hasha algorytm ($6$) i sól, liczy hash podanego hasła tą samą metodą → porównuje z zapisanym. Równe = dobre hasło.</li>
+<li>P8, <code>check_password()</code>: <code>crypt(podane_hasło, zapisany_hash)</code> – bierze z zapisanego hasha algorytm ($6$) i sól, liczy hash podanego hasła tą samą metodą i porównuje. Równe = dobre hasło. Hasła nigdzie nie przechowujemy.</li>
 <li>Złe hasło → <code>sleep(1)</code> i ostrzeżenie w dzienniku; komunikat „błędny login lub hasło” nie zdradza, czy login istnieje.</li>
 </ol>
-<p><b>B. Podpis pakietów UDP (HMAC-SHA256)</b></p>
+<p><b>2. Podpis pakietów UDP – HMAC-SHA256</b></p>
 <ol>
-<li><code>make setup</code> → <code>openssl rand -out pvfarm.key 32</code> – losowy 32-bajtowy <b>wspólny tajny klucz</b>, ten sam plik u nadawcy i odbiorcy.</li>
-<li>pvsim: pakiet = numer czujnika + znacznik czasu + wartość; liczy <code>HMAC(SHA256, klucz, te pola)</code> → dokleja 32-bajtowy podpis → <code>sendto</code>.</li>
-<li>P9: odbiera, liczy HMAC jeszcze raz tym samym kluczem, porównuje <code>CRYPTO_memcmp</code> (w stałym czasie – nie da się zgadywać podpisu po czasie odpowiedzi). Różne → odrzuca.</li>
-<li>Daje: <b>autentyczność</b> (wysłał ktoś z kluczem) i <b>integralność</b> (nikt nie zmienił). <b>Nie daje poufności</b> – nie szyfruje (pełne rozwiązanie: DTLS).</li>
+<li><code>openssl rand -out pvfarm.key 32</code> – losowy <b>wspólny tajny klucz</b> (32 bajty), ten sam plik u nadawcy i odbiorcy. To nie jest klucz prywatny – nie ma tu pary publiczny/prywatny.</li>
+<li>pvsim: pakiet = numer czujnika + znacznik czasu + wartość → <code>HMAC(SHA256, klucz, te pola)</code> → dokleja 32-bajtowy podpis → <code>sendto</code>.</li>
+<li>P9: liczy HMAC jeszcze raz tym samym kluczem i porównuje <code>CRYPTO_memcmp</code> (stały czas – po czasie odpowiedzi nie da się zgadywać podpisu). Różne → odrzuca.</li>
+<li>Daje <b>autentyczność</b> (wysłał ktoś z kluczem) i <b>integralność</b> (nikt nie zmienił). <b>Nie daje poufności</b> – nie szyfruje (pełne rozwiązanie: DTLS).</li>
 </ol>
-<p><b>C. Replay</b> – znacznik czasu jest w podpisie; P9 odrzuca pakiet starszy niż poprzedni albo różniący się od zegara o &gt; 2 s. Zmiana znacznika bez klucza psuje podpis.</p>
-<p><b>Dlaczego biblioteki?</b> Własna kryptografia = łatwo o błąd; OpenSSL i libcrypt są sprawdzone.</p>
+<p><b>3. Ochrona przed powtórzeniem (replay)</b> – nagrany prawdziwy pakiet miałby poprawny podpis. Dlatego w podpisie jest znacznik czasu; P9 odrzuca pakiet starszy niż poprzedni albo różniący się od zegara o więcej niż 2 s. Zmiana znacznika bez klucza psuje podpis.</p>
+<p><b>Dlaczego gotowe biblioteki?</b> Własną kryptografię łatwo zepsuć; OpenSSL i libcrypt są sprawdzone.</p>
 
-<h3>6. Jaki wpływ ma fork na pamięć dzieloną i semafory? Dlaczego dzieci mają do nich dostęp?</h3>
+<h3 id="o-sk">G. Sekcja krytyczna</h3>
 <ul>
-<li>Po <code>fork()</code> dziecko dostaje <b>kopię</b> pamięci rodzica – zwykłe zmienne są od tej chwili osobne (zmiana u dziecka nie jest widoczna u rodzica).</li>
-<li><b>Wyjątek: obszary zmapowane z <code>MAP_SHARED</code></b>. Nadzorca robi <code>shm_open</code> + <code>mmap(..., MAP_SHARED, ...)</code> <b>przed</b> <code>fork()</code>. Dziecko dziedziczy to mapowanie – wskazuje ono na <b>tę samą fizyczną pamięć</b>, nie na kopię. Wskaźnik <code>shm</code> ma u dziecka ten sam adres i pokazuje te same dane.</li>
-<li><b>Semafory nienazwane</b> (<code>ring.*</code>, <code>notify[]</code>) <b>leżą w tej pamięci dzielonej</b> i są utworzone z <code>pshared = 1</code> (<code>sem_init(&amp;s, 1, ...)</code>) → wszystkie procesy używają tego samego semafora.</li>
-<li><b>Semafor nazwany</b> <code>/pv_state</code> też jest otwarty (<code>sem_open</code>) przed fork – dziecko dziedziczy otwarty uchwyt. Inny program (np. pvsim) mógłby go otworzyć po nazwie.</li>
-<li>Gdyby pamięć utworzyć <b>po</b> fork, każdy proces musiałby sam ją otworzyć po nazwie (tak robi pvsim w <code>ipc_attach()</code>, bo nie jest dzieckiem nadzorcy).</li>
-<li>Gdyby użyć <code>MAP_PRIVATE</code>, każdy proces miałby prywatną kopię i zmiany nie byłyby widoczne.</li>
-</ul>
-<div class="obrona">Fork kopiuje pamięć procesu, ale mapowanie MAP_SHARED zrobione przed fork jest dziedziczone i wskazuje na tę samą pamięć fizyczną. Semafory nienazwane leżą w tej pamięci i mają pshared = 1, więc wszystkie dzieci używają tych samych semaforów. Semafor nazwany otwieramy przed fork, więc dzieci dziedziczą uchwyt.</div>
-
-<!-- ================================================================ -->
-<h2 id="sk"style="border-top-color:var(--accent)">⭐ Sekcja krytyczna – prowadzący pyta o to 3+ razy</h2>
-<p>Te pytania wracają na obronie kilka razy – trzeba umieć je na pamięć.</p>
-
-<h3>1. Co to jest?</h3>
-<div class="obrona">Sekcja krytyczna to fragment kodu, w którym proces korzysta ze wspólnych danych – u nas z pamięci dzielonej.
-W danej chwili może w niej być tylko jeden proces.</div>
-
-<h3>2. Po co jest?</h3>
-<div class="obrona">Żeby nie było data race. Gdyby dwa procesy naraz zmieniały te same dane, jedna zmiana mogłaby zginąć albo ktoś przeczytałby
-pół starych i pół nowych wartości. Pokazuje to race_demo: bez semafora z 4 milionów zostaje ok. 1,5 miliona.</div>
-
-<h3>3. Czym ją realizujecie?</h3>
-<div class="obrona">Semaforem binarnym (startuje z wartością 1). Wejście to sem_wait, wyjście to sem_post. U nas są to funkcje lock_state() i unlock_state()
-na semaforze nazwanym /pv_state. Bufor czujników ma osobny semafor ring.mutex.</div>
-
-<h3>4. Co w niej macie?</h3>
-<div class="obrona">Tylko kopiowanie kilku liczb z pamięci dzielonej albo zapis wyniku – nic więcej. Obliczenia, wysyłanie zdarzeń i printf
-robimy już po unlock_state(), żeby sekcja była jak najkrótsza i inne procesy nie czekały. W środku nigdy na nic nie czekamy.</div>
-
-<h3>5. Gdzie jest w kodzie? (pokaż palcem)</h3>
-<table>
-<tr><th>Gdzie</th><th>Co jest w środku</th></tr>
-<tr><td><code>common.c</code> → <code>lock_state()</code> / <code>unlock_state()</code></td><td>definicja: <code>sem_wait</code> / <code>sem_post</code> na <code>/pv_state</code></td></tr>
-<tr><td><b><code>p1_sensors.c</code>, ok. linia 27</b> ← najlepszy przykład</td><td>zapis pomiaru: <code>meas[]</code>, <code>meas_ok[]</code>, bit błędu czujnika</td></tr>
-<tr><td><b><code>p3_inverter.c</code>, ok. linia 27</b></td><td>kopiowanie danych (tryb, stycznik, napięcia) do zmiennych lokalnych; potem obliczenia już poza sekcją</td></tr>
-<tr><td><code>p2</code>–<code>p5</code></td><td>ten sam wzór: sekcja „odczyt” → liczenie → sekcja „zapis wyniku”</td></tr>
-<tr><td><code>p6_energy.c</code></td><td>dodawanie energii do <code>energy_wh</code></td></tr>
-<tr><td><code>p8_admin.c</code></td><td>zmiana limitu, trybu, licznika <code>ack</code></td></tr>
-<tr><td><code>supervisor.c</code></td><td>wpis do tablicy procesów (PID, stan, licznik restartów)</td></tr>
-<tr><td><code>ring.c</code></td><td>druga sekcja krytyczna: wstawianie/wyjmowanie z bufora pod <code>ring.mutex</code></td></tr>
-<tr><td><code>common.c</code> → <code>set_cond()</code></td><td>zmiana maski alarmów – wolno ją wołać tylko wewnątrz sekcji</td></tr>
-</table>
-
-<h3>Dopytania, które mogą paść</h3>
-<ul>
-<li><b>Co jeśli proces zginie w sekcji krytycznej?</b> – Przy SIGTERM nie zginie, bo handler tylko ustawia flagę i proces kończy pętlę poza sekcją.
-Przy <code>kill -9</code> semafor zostałby zajęty i system stanąłby – to nasze znane ograniczenie; rozwiązanie: robust mutex.</li>
-<li><b>Dlaczego jeden semafor na cały stan, a nie osobny na każde pole?</b> – Prościej i nie da się zrobić zakleszczenia, a sekcje są tak krótkie, że procesy prawie nie czekają.</li>
-<li><b>Czy sam odczyt też musi być w sekcji?</b> – Tak, bo czytamy kilka pól naraz i bez semafora mogłyby być z różnych chwil.</li>
-<li><b>Dlaczego w <code>lock_state</code> jest pętla z <code>EINTR</code>?</b> – Sygnał może przerwać <code>sem_wait</code>, a do sekcji musimy wejść, więc próbujemy jeszcze raz.</li>
+<li><b>Co to:</b> fragment kodu, w którym proces korzysta ze wspólnych danych (u nas pamięci dzielonej); naraz może w nim być tylko jeden proces.</li>
+<li><b>Po co:</b> żeby nie było data race (zgubione albo pomieszane dane). race_demo: bez semafora z 4 000 000 zostaje ok. 1,5 mln.</li>
+<li><b>Czym:</b> semafor binarny <code>/pv_state</code>; wejście <code>lock_state()</code> (sem_wait), wyjście <code>unlock_state()</code> (sem_post). Bufor ma osobny <code>ring.mutex</code>.</li>
+<li><b>Co w niej:</b> tylko skopiowanie albo zapis kilku wartości. Obliczenia, wysyłanie zdarzeń i printf – po <code>unlock_state()</code>. W środku nigdy na nic nie czekamy.</li>
+<li><b>Gdzie:</b> definicja w <code>common.c</code>; przykłady: <code>p1_sensors.c</code> (zapis pomiaru), <code>p3_inverter.c</code> (kopiowanie danych); ten sam wzór w P2–P8 i w nadzorcy (tablica procesów).</li>
+<li><b>Dopytania:</b> proces zabity <code>kill -9</code> w sekcji → semafor zajęty na zawsze (rozwiązanie: robust mutex); jeden semafor na cały stan – prosto i bez zakleszczeń; odczyt też w sekcji – bo czytamy kilka pól naraz.</li>
 </ul>
 
 <!-- ================================================================ -->
@@ -303,20 +387,7 @@ Pamięć dzielona nie jest synchronizowana, więc każdy dostęp chronimy semafo
 <h2 id="semafory">7. Semafory</h2>
 <div class="ludzku">Semafor to <b>licznik z poczekalnią</b>. <code>sem_wait</code> = „biorę jeden” – jeśli jest 0, siadasz
 w poczekalni i śpisz (nie zużywasz procesora). <code>sem_post</code> = „oddaję jeden” – budzi kogoś z poczekalni.</div>
-<p><b>⚠️ Wartość ujemna – pytanie z obrony!</b> W klasycznej definicji (Dijkstra, wykład) <code>sem_wait</code> <b>zawsze</b> zmniejsza wartość o 1,
-także poniżej zera, a wartość ujemna oznacza <b>liczbę czekających procesów</b>. Np. <b>−3</b> = trzy procesy śpią.
-<code>sem_post</code> zwiększa o 1 (−3 → −2) i <b>budzi jeden</b> czekający proces. Dopiero gdy nikt nie czeka, wartość wraca powyżej zera.
-W POSIX (nasz kod) wartość odczytana przez program nie spada poniżej 0 – czekające procesy są liczone osobno – ale działanie jest takie samo.</p>
-<table>
-<tr><th>Operacja</th><th>Wartość</th><th>Co się dzieje</th></tr>
-<tr><td>start</td><td>1</td><td>wolne</td></tr>
-<tr><td>A: sem_wait</td><td>0</td><td>A wchodzi</td></tr>
-<tr><td>B: sem_wait</td><td>−1</td><td>B śpi (1 czeka)</td></tr>
-<tr><td>C: sem_wait</td><td>−2</td><td>C śpi (2 czekają)</td></tr>
-<tr><td>A: sem_post</td><td>−1</td><td>budzi B, B wchodzi (1 czeka)</td></tr>
-<tr><td>B: sem_post</td><td>0</td><td>budzi C, C wchodzi (nikt nie czeka)</td></tr>
-<tr><td>C: sem_post</td><td>1</td><td>wolne</td></tr>
-</table>
+<p>Teoria z wykładu (wartości ujemne, P i V, kolejka czekających, rodzaje) – w rozdziale <a href="#o-teoria">🎯 Obrona → Semafory – teoria</a>.</p>
 <p>Używamy ich na trzy sposoby:</p>
 <table>
 <tr><th>Rodzaj</th><th>Start</th><th>Po ludzku</th><th>U nas</th></tr>
