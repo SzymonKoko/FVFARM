@@ -17,7 +17,7 @@ komunikujących się mechanizmami **POSIX IPC**. Kryptografia z gotowych bibliot
 | logowanie: `crypt()` + `openssl passwd -6` | [src/p8_admin.c](src/p8_admin.c) |
 
 Materiały do nauki: **[nauka/](nauka/README.md)**, także jako strony HTML: otwórz `nauka/html/index.html`
-w przeglądarce. Schematy blokowe (SVG w `nauka/diagrams/`) rysuje skrypt `scripts/build_diagrams.py`
+w przeglądarce. Uproszczona wersja (porównania z życia, gotowe odpowiedzi, pytania z obrony): `nauka/html/po_ludzku.html`. Animacja przepływu danych i semaforów (4 scenariusze, krok po kroku): `nauka/html/animacja.html`. Schematy blokowe (SVG w `nauka/diagrams/`) rysuje skrypt `scripts/build_diagrams.py`
 w czystym Pythonie. Po zmianie plików `.md` lub schematów przebuduj wszystko (Python-Markdown +
 Pygments przez `uv`):
 

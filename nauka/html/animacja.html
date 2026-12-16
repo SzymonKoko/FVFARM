@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FVFARM – animacja przepływu</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --fg:#1f1f1c; --muted:#6c6b66; --card:#ffffff; --line:#d9d6cc;
+    --run:#16a34a; --runbg:#e8f7ed; --sleep:#2563eb; --sleepbg:#e8effd; --wait:#d97706; --waitbg:#fdf3e3;
+    --dead:#dc2626; --deadbg:#fde8e8; --off:#9ca3af; --offbg:#f1f1ef; --gold:#eab308;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#191917; --fg:#ecebe6; --muted:#a3a29b; --card:#24241f; --line:#3b3b35;
+      --runbg:#15301f; --sleepbg:#16213b; --waitbg:#35280f; --deadbg:#3a1818; --offbg:#2a2a26; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+  header{padding:12px 20px 4px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  header h1{font-size:20px;margin:0 12px 0 0}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:6px 12px;border-radius:999px;cursor:pointer;font-size:14px}
+  .tabs button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:8px 20px 20px}
+  @media (max-width:1100px){.wrap{grid-template-columns:1fr}}
+  .stage{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px}
+  svg{width:100%;height:auto;display:block}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .stepno{color:var(--muted);font-size:13px}
+  .panel h2{font-size:19px;margin:0}
+  .desc{font-size:15px}
+  .desc b{color:var(--fg)}
+  .code{font:13px/1.45 ui-monospace,monospace;background:var(--bg);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
+  .code:empty{display:none}
+  .controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .controls button{font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer}
+  .controls button.main{background:var(--run);color:#fff;border-color:var(--run);min-width:110px}
+  .controls label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .dots{display:flex;flex-wrap:wrap;gap:4px}
+  .dots span{width:14px;height:14px;border-radius:4px;background:var(--line);cursor:pointer}
+  .dots span.done{background:#94a3b8}
+  .dots span.cur{background:var(--run)}
+  .legend{font-size:12.5px;color:var(--muted);display:grid;grid-template-columns:1fr 1fr;gap:3px 10px}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .hint{font-size:12.5px;color:var(--muted)}
+  /* SVG */
+  .box rect.b{fill:var(--card);stroke:var(--line);stroke-width:2;transition:fill .3s,stroke .3s}
+  .box.run rect.b{fill:var(--runbg);stroke:var(--run)}
+  .box.sleep rect.b{fill:var(--sleepbg);stroke:var(--sleep)}
+  .box.wait rect.b{fill:var(--waitbg);stroke:var(--wait)}
+  .box.dead rect.b{fill:var(--deadbg);stroke:var(--dead)}
+  .box.off rect.b{fill:var(--offbg);stroke:var(--off);stroke-dasharray:5 4}
+  .box.hl rect.b{stroke:var(--gold);stroke-width:4}
+  .t1{font-size:15px;font-weight:700;fill:var(--fg)}
+  .t2{font-size:11px;fill:var(--muted)}
+  .t3{font-size:12px;font-weight:600;fill:var(--fg)}
+  .area{fill:var(--card);stroke:var(--line);stroke-width:2}
+  .area.cs{stroke:var(--wait);stroke-width:4}
+  .area.gone{opacity:.25}
+  .lbl{font-size:13px;font-weight:700;fill:var(--fg)}
+  .small{font-size:11px;fill:var(--muted)}
+  .sem rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+  .sem.neg rect{stroke:var(--wait);stroke-width:2.5}
+  .sem.hl rect{stroke:var(--gold);stroke-width:3.5}
+  .semv{font-size:20px;font-weight:800;fill:var(--fg)}
+  .semv.neg{fill:var(--wait)}
+  .slot{fill:var(--bg);stroke:var(--line)}
+  .slot.full{fill:#60a5fa;stroke:#2563eb}
+  .row{font-size:12.5px;fill:var(--fg)}
+  .rowv{font-size:12.5px;font-weight:700;fill:var(--fg)}
+  .rowbg{fill:transparent}
+  .rowbg.ch{fill:#fde68a}
+  .chan{stroke:var(--line);stroke-width:2;fill:none;stroke-dasharray:4 5}
+  .chip{stroke:none}
+  .tok text{font-size:12px;font-weight:700;fill:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>FVFARM – jak to działa (animacja)</h1>
+  <div class="tabs" id="tabs"></div>
+  <div class="tabs" id="modes"><span class="stepno" style="margin-right:4px">Semafory:</span><button data-m="wyklad" class="on">wykład (mogą być ujemne)</button> <button data-m="posix">POSIX (nigdy &lt; 0)</button></div>
+</header>
+<div class="wrap">
+  <div class="stage"><svg id="svg" viewBox="0 0 1130 690" role="img" aria-label="Schemat procesów"></svg></div>
+  <div class="panel">
+    <div class="stepno" id="stepno"></div>
+    <h2 id="title"></h2>
+    <div class="desc" id="desc"></div>
+    <div class="code" id="code"></div>
+    <div class="controls">
+      <button id="bFirst" title="Od początku">⏮</button>
+      <button id="bPrev" title="Krok wstecz (←)">◀</button>
+      <button id="bPlay" class="main" title="Start / pauza (spacja)">▶ Odtwórz</button>
+      <button id="bNext" title="Krok dalej (→)">▶|</button>
+      <label>tempo <input id="speed" type="range" min="0.5" max="2.5" step="0.25" value="1"></label>
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="hint">Strzałki ← → – krok, spacja – start/pauza. Kliknij kwadracik, żeby skoczyć do kroku.</div>
+    <div class="legend">
+      <span><i style="background:var(--run)"></i>pracuje</span>
+      <span><i style="background:var(--sleep)"></i>śpi (czeka na dane)</span>
+      <span><i style="background:var(--wait)"></i>czeka na klucz</span>
+      <span><i style="background:var(--dead)"></i>martwy / zombie</span>
+      <span><i style="background:#3b82f6"></i>dane (pomiar)</span>
+      <span><i style="background:#16a34a"></i>sem_post – budzenie</span>
+      <span><i style="background:#f59e0b"></i>zdarzenie do P7</span>
+      <span><i style="background:#8b5cf6"></i>polecenie operatora</span>
+      <span><i style="background:#ef4444"></i>sygnał (SIGTERM)</span>
+      <span><i style="background:var(--gold)"></i>ramka = tu się dzieje</span>
+    </div>
+    <div class="hint" id="modehint"></div>
+  </div>
+</div>
+
+<script>
+/* ===================== UKŁAD ===================== */
+const BOX = {
+  sup:  {x:440,y:8,  w:250,h:66, t:'Nadzorca', r:'szef: fork, waitpid, sprzątanie'},
+  pvsim:{x:16, y:96, w:180,h:74, t:'pvsim', r:'czujniki – PRODUCENT'},
+  p9:   {x:16, y:186,w:180,h:62, t:'P9 netgw', r:'czujniki przez UDP (opcja)'},
+  p6:   {x:16, y:300,w:180,h:74, t:'P6 energy', r:'licznik energii'},
+  p1:   {x:618,y:96, w:190,h:74, t:'P1 sensors', r:'odbiera pomiary – KONSUMENT'},
+  p2:   {x:930,y:96, w:190,h:70, t:'P2 grid', r:'stycznik do sieci'},
+  p3:   {x:930,y:180,w:190,h:70, t:'P3 inverter', r:'falowniki A i B'},
+  p4:   {x:930,y:264,w:190,h:70, t:'P4 tracker', r:'obrót paneli, wiatr'},
+  p5:   {x:930,y:348,w:190,h:70, t:'P5 thermal', r:'temperatura, wentylator'},
+  p7:   {x:930,y:470,w:190,h:84, t:'P7 alarm', r:'dziennik i poziom alarmu'},
+  p8:   {x:330,y:590,w:200,h:80, t:'P8 admin', r:'polecenia operatora'},
+  pvctl:{x:16, y:600,w:160,h:70, t:'pvctl', r:'konsola operatora'},
+};
+const BUF = {x:216,y:92,w:382,h:150};
+const SHM = {x:250,y:262,w:470,h:300};
+const EVQ = {x:600,y:598,w:300,h:64};
+const CMDQ= {x:190,y:606,w:126,h:52};
+const SEMPOS = {
+  empty:{x:228,y:186,w:112,h:48,name:'empty'},
+  full: {x:348,y:186,w:112,h:48,name:'full'},
+  mutex:{x:468,y:186,w:118,h:48,name:'mutex'},
+  state:{x:540,y:270,w:172,h:62,name:'/pv_state'},
+  nP2:{x:838,y:106,w:80,h:50,name:'notify'},
+  nP3:{x:838,y:190,w:80,h:50,name:'notify'},
+  nP4:{x:838,y:274,w:80,h:50,name:'notify'},
+  nP5:{x:838,y:358,w:80,h:50,name:'notify'},
+};
+const ROWS = [
+  ['wiatr','wiatr'],['vgrid','napięcie sieci'],['tinv','temp. falownika'],['gcb','stycznik (GCB)'],
+  ['inv','falowniki'],['trk','trackery (panele)'],['fan','wentylator'],['limit','limit mocy'],
+  ['cond','maska alarmów cond'],['mode','tryb systemu'],['energy','energia'],
+];
+const ROW_Y0 = SHM.y+92, ROW_H = 18.5;
+
+function center(id){
+  if (BOX[id]) { const b=BOX[id]; return {x:b.x+b.w/2,y:b.y+b.h/2}; }
+  if (SEMPOS[id]) { const b=SEMPOS[id]; return {x:b.x+b.w/2,y:b.y+b.h/2}; }
+  if (id.startsWith('slot')) { const i=+id.slice(4); return {x:BUF.x+14+i*22+10,y:BUF.y+58}; }
+  if (id.startsWith('row:')) { const k=ROWS.findIndex(r=>r[0]===id.slice(4)); return {x:SHM.x+300,y:ROW_Y0+k*ROW_H-4}; }
+  if (id==='evq') return {x:EVQ.x+EVQ.w/2,y:EVQ.y+EVQ.h/2};
+  if (id==='cmdq') return {x:CMDQ.x+CMDQ.w/2,y:CMDQ.y+CMDQ.h/2};
+  if (id==='shm') return {x:SHM.x+SHM.w/2,y:SHM.y+SHM.h/2};
+  return {x:0,y:0};
+}
+
+/* ===================== RYSOWANIE STATYCZNE ===================== */
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('svg');
+function el(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;(parent||svg).appendChild(e);return e;}
+const E={};
+
+function line(a,b){const p=center(a),q=center(b);el('path',{d:`M${p.x},${p.y} L${q.x},${q.y}`,class:'chan'},gCh);}
+const gCh=el('g',{});
+[['pvsim','slot0'],['p9','slot0'],['slot15','p1'],['p1','shm'],['p2','shm'],['p3','shm'],['p4','shm'],['p5','shm'],
+ ['p6','shm'],['p7','shm'],['p8','shm'],['sup','shm'],['p4','evq'],['evq','p7'],['pvctl','cmdq'],['cmdq','p8']].forEach(([a,b])=>line(a,b));
+
+// bufor
+E.buf=el('rect',{x:BUF.x,y:BUF.y,width:BUF.w,height:BUF.h,rx:12,class:'area'});
+el('text',{x:BUF.x+12,y:BUF.y+22,class:'lbl'},null,'Bufor cykliczny – 16 miejsc (w pamięci dzielonej)');
+E.bufin=el('text',{x:BUF.x+12,y:BUF.y+86,class:'small'},null,'');
+E.slots=[];
+for(let i=0;i<16;i++){E.slots.push(el('rect',{x:BUF.x+14+i*22,y:BUF.y+40,width:20,height:36,rx:4,class:'slot'}));}
+
+// pamięć dzielona
+E.shm=el('rect',{x:SHM.x,y:SHM.y,width:SHM.w,height:SHM.h,rx:12,class:'area'});
+el('text',{x:SHM.x+14,y:SHM.y+24,class:'lbl'},null,'Pamięć dzielona /pv_shm');
+el('text',{x:SHM.x+14,y:SHM.y+42,class:'small'},null,'wspólna „tablica” – widzą ją wszystkie procesy');
+E.cs=el('text',{x:SHM.x+14,y:SHM.y+64,class:'t3'},null,'');
+E.rows={};
+ROWS.forEach(([k,n],i)=>{
+  const y=ROW_Y0+i*ROW_H;
+  const bg=el('rect',{x:SHM.x+10,y:y-14,width:SHM.w-20,height:ROW_H-1,rx:4,class:'rowbg'});
+  el('text',{x:SHM.x+20,y,class:'row'},null,n);
+  E.rows[k]={bg,v:el('text',{x:SHM.x+230,y,class:'rowv'},null,'')};
+});
+
+// kolejki
+E.evq=el('rect',{x:EVQ.x,y:EVQ.y,width:EVQ.w,height:EVQ.h,rx:10,class:'area'});
+el('text',{x:EVQ.x+10,y:EVQ.y+18,class:'lbl'},null,'Kolejka /pv_events → P7');
+E.evchips=el('g',{});
+E.cmdq=el('rect',{x:CMDQ.x,y:CMDQ.y,width:CMDQ.w,height:CMDQ.h,rx:10,class:'area'});
+el('text',{x:CMDQ.x+8,y:CMDQ.y+17,class:'lbl'},null,'Kolejka /pv_cmd');
+E.cmdchips=el('g',{});
+
+// semafory
+E.sem={};
+for(const id in SEMPOS){
+  const s=SEMPOS[id];const g=el('g',{class:'sem'});
+  el('rect',{x:s.x,y:s.y,width:s.w,height:s.h,rx:8},g);
+  el('text',{x:s.x+6,y:s.y+13,class:'small'},g,s.name);
+  const v=el('text',{x:s.x+(id==='state'?8:s.w-8),y:s.y+(id==='state'?36:32),class:'semv','text-anchor':id==='state'?'start':'end'},g,'');
+  const p=el('text',{x:s.x+6,y:s.y+s.h-5,class:'small'},g,'');
+  E.sem[id]={g,v,p};
+}
+E.semq=el('text',{x:SEMPOS.state.x+60,y:SEMPOS.state.y+30,class:'small'},null,'');
+
+// procesy
+E.box={};
+for(const id in BOX){
+  const b=BOX[id];const g=el('g',{class:'box'});
+  el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,rx:10,class:'b'},g);
+  const t=el('text',{x:b.x+10,y:b.y+20,class:'t1'},g,b.t);
+  el('text',{x:b.x+10,y:b.y+35,class:'t2'},g,b.r);
+  const s=el('text',{x:b.x+10,y:b.y+54,class:'t3'},g,'');
+  const s2=el('text',{x:b.x+10,y:b.y+69,class:'t3'},g,'');
+  E.box[id]={g,t,s,s2};
+}
+E.lamp=el('circle',{cx:BOX.p7.x+BOX.p7.w-22,cy:BOX.p7.y+22,r:13,fill:'#22c55e',stroke:'#0003'});
+E.lampT=el('text',{x:BOX.p7.x+BOX.p7.w-22,y:BOX.p7.y+48,class:'small','text-anchor':'middle'},null,'OK');
+const gTok=el('g',{});
+
+/* ===================== STAN I SEMAFORY ===================== */
+const ICON={run:'▶ ',sleep:'😴 ',wait:'⏳ ',dead:'💀 ',off:'',idle:''};
+function fresh(){
+  return {
+    sem:{empty:{v:16,q:[]},full:{v:0,q:[]},mutex:{v:1,q:[]},state:{v:1,q:[]},
+         nP2:{v:0,q:[]},nP3:{v:0,q:[]},nP4:{v:0,q:[]},nP5:{v:0,q:[]}},
+    buf:Array(16).fill(null), in:0, out:0,
+    shm:{wiatr:'5 m/s',vgrid:'230 V',tinv:'30 °C',gcb:'ZAMKNIĘTY',inv:'MPPT (pełna moc)',trk:'śledzą słońce',
+         fan:'OFF',limit:'100 %',cond:'0 (brak przyczyn)',mode:'RUN',energy:'1520 Wh'},
+    p:{}, cs:null, evq:[], cmdq:[], alarm:'OK', gone:false, changed:[], hl:[], semhl:[], pid:{p5:4425}
+  };
+}
+function P(S,id,st,msg,msg2){S.p[id]={st,msg:msg||'',msg2:msg2||''};}
+// definicja z wykładu: P: v--, jeśli v<0 -> czekaj;  V: v++, jeśli v<=0 -> obudź jednego
+function semWait(S,k,id,how){const s=S.sem[k];s.v--;S.semhl.push(k);if(s.v<0){s.q.push(id);P(S,id,how||'wait',how==='sleep'?`śpi na ${SEMPOS[k].name}`:`czeka na ${SEMPOS[k].name}`);return false;}return true;}
+function semPost(S,k){const s=S.sem[k];s.v++;S.semhl.push(k);if(s.v<=0){return s.q.shift();}return null;}
+function lock(S,id){const ok=semWait(S,'state',id,'wait');if(ok){S.cs=id;P(S,id,'run','w sekcji krytycznej');}return ok;}
+function unlock(S){const w=semPost(S,'state');S.cs=null;if(w){S.cs=w;P(S,w,'run','w sekcji krytycznej');}return w;}
+function set(S,k,v){S.shm[k]=v;S.changed.push(k);}
+
+function idle(S){
+  P(S,'sup','run','co 1 s: waitpid()');
+  P(S,'pvsim','idle','co 0,5 s: 10 pomiarów');
+  P(S,'p9','off','wyłączony (opcja -u)');
+  P(S,'p6','sleep','sleep(1) – co 1 s');
+  P(S,'p7','sleep','czeka na kolejce');
+  P(S,'p8','sleep','czeka na /pv_cmd');
+  P(S,'pvctl','idle','zalogowany: admin');
+  semWait(S,'full','p1','sleep'); S.p.p1.msg='śpi na full (pusto)';
+  ['p2','p3','p4','p5'].forEach(id=>{semWait(S,'n'+id.toUpperCase(),id,'sleep');S.p[id].msg='śpi na notify';});
+  S.semhl=[];
+}
+function backToSleep(S){
+  if(S.sem.full.q.indexOf('p1')<0){semWait(S,'full','p1','sleep');S.p.p1.msg='śpi na full (pusto)';}
+  ['p2','p3','p4','p5'].forEach(id=>{const k='n'+id.toUpperCase();if(S.sem[k].q.indexOf(id)<0){semWait(S,k,id,'sleep');S.p[id].msg='śpi na notify';}});
+  P(S,'p7','sleep','czeka na kolejce'); P(S,'p8','sleep','czeka na /pv_cmd');
+}
+function notifyAll(S){['p2','p3','p4','p5'].forEach(id=>{const w=semPost(S,'n'+id.toUpperCase());if(w)P(S,w,'run','obudzony – nowe dane');});}
+
+/* ===================== SCENARIUSZE ===================== */
+const SC = {};
+
+SC.pomiar = {name:'1. Pomiar: wiatr 25 m/s', steps:[
+ {t:'Start – system czeka', d:`Wszystkie procesy działają, ale prawie wszystkie <b>śpią</b> i nie zużywają procesora.
+  <b>P1</b> śpi na semaforze <b>full</b> (bufor pusty, nie ma czego odebrać). <b>P2–P5</b> śpią na swoich budzikach <b>notify</b>.
+  Zwróć uwagę na liczby: <b>full = −1</b> i <b>notify = −1</b> – według definicji z wykładu wartość ujemna oznacza, ile procesów czeka.
+  (W wersji POSIX zobaczysz tam 0 – przełącznik u góry.)`, c:'', run:S=>{}},
+ {t:'pvsim mierzy wiatr: 25 m/s', d:`Symulator czujników (pvsim) ma nowy pomiar: <b>wiatr = 25 m/s</b>. To jest <b>producent</b> –
+  musi włożyć pomiar do bufora, z którego odbierze go P1.`, c:'sensor_frame_t f = { S_WIND, 25 };',
+  run:S=>{P(S,'pvsim','run','ma pomiar: wiatr 25');S.hl=['pvsim'];}},
+ {t:'pvsim: sem_wait(empty) – czy jest wolne miejsce?', d:`<b>empty</b> liczy wolne miejsca. Było 16, więc pvsim zmniejsza do <b>15</b> i idzie dalej.
+  Gdyby było 0 (bufor pełny), pvsim by tu zasnął – ale <b>bez klucza</b>, więc P1 mógłby dalej odbierać.`,
+  c:'sem_timedwait(&r->empty, 1 s)   // ring_put_timed()', run:S=>{semWait(S,'empty','pvsim');S.hl=['pvsim'];}},
+ {t:'pvsim: sem_wait(mutex) – bierze klucz do bufora', d:`<b>mutex</b> = klucz do bufora. Był 1 (wolny) → <b>0</b>. Teraz tylko pvsim może zmieniać bufor.
+  Klucz jest potrzebny, bo producentów może być dwóch (pvsim i P9) – bez niego obaj zapisaliby w to samo miejsce.`,
+  c:'sem_wait(&r->mutex);', run:S=>{semWait(S,'mutex','pvsim');P(S,'pvsim','run','ma klucz bufora');S.hl=['pvsim'];}},
+ {t:'pvsim wkłada pomiar do bufora', d:`Pomiar trafia na miejsce <b>in</b>, a <b>in</b> przesuwa się o 1 (po 15 wraca do 0 – stąd „cykliczny”).`,
+  c:'r->buf[r->in] = *f;\nr->in = (r->in + 1) % RING_SIZE;', fly:[['pvsim','slot0','wiatr 25','data']],
+  run:S=>{S.buf[0]='wiatr 25';S.in=1;}},
+ {t:'pvsim: sem_post(mutex), sem_post(full) – oddaje klucz i budzi P1', d:`<b>mutex</b> wraca do 1 (klucz oddany).
+  <b>full</b>: −1 + 1 = <b>0</b>. Ponieważ wartość była ujemna, ktoś czekał – <b>sem_post budzi P1</b>.`,
+  c:'sem_post(&r->mutex);\nsem_post(&r->full);', fly:[['slot0','p1','sem_post','post']],
+  run:S=>{semPost(S,'mutex');const w=semPost(S,'full');P(S,'pvsim','idle','czeka 0,5 s');if(w)P(S,w,'run','obudzony');S.hl=['p1'];}},
+ {t:'P1 bierze klucz bufora i wyjmuje pomiar', d:`P1 jest już „za” sem_wait(full). Teraz <b>sem_wait(mutex)</b> → 0, wyjmuje pomiar z miejsca <b>out</b>, przesuwa <b>out</b>.`,
+  c:'sem_wait(&r->mutex);\n*f = r->buf[r->out];\nr->out = (r->out + 1) % RING_SIZE;', fly:[['slot0','p1','wiatr 25','data']],
+  run:S=>{semWait(S,'mutex','p1');S.buf[0]=null;S.out=1;P(S,'p1','run','ma: wiatr 25');S.hl=['p1'];}},
+ {t:'P1: sem_post(mutex), sem_post(empty)', d:`Klucz oddany (<b>mutex = 1</b>), a wolnych miejsc znów <b>16</b> – gdyby pvsim spał na empty, właśnie by się obudził.`,
+  c:'sem_post(&r->mutex);\nsem_post(&r->empty);', run:S=>{semPost(S,'mutex');semPost(S,'empty');S.hl=['p1'];}},
+ {t:'P1 sprawdza, czy pomiar ma sens', d:`Zakres wiatromierza to 0–40 m/s. <b>25 mieści się</b>, więc pomiar jest poprawny.
+  (Np. 2000 W/m² dla nasłonecznienia byłoby błędne: P1 zostawiłby starą wartość i ustawił ostrzeżenie.)`,
+  c:'int ok = f.value >= s->min && f.value <= s->max;', run:S=>{P(S,'p1','run','zakres OK');S.hl=['p1'];}},
+ {t:'P1: lock_state() – wejście do SEKCJI KRYTYCZNEJ', d:`Żeby zapisać do pamięci dzielonej, P1 bierze klucz <b>/pv_state</b>: 1 → <b>0</b>.
+  Od teraz tylko P1 może pisać i czytać wspólne dane – to jest <b>sekcja krytyczna</b>.`,
+  c:'lock_state();   // sem_wait(/pv_state)', run:S=>{lock(S,'p1');S.hl=['p1'];}},
+ {t:'P1 zapisuje: wiatr = 25 m/s', d:`Krótki zapis do wspólnej tablicy – i nic więcej. Sekcja krytyczna ma być jak najkrótsza.`,
+  c:'shm->meas[S_WIND] = 25;\nshm->meas_ok[S_WIND] = 1;', fly:[['p1','row:wiatr','25 m/s','data']],
+  run:S=>{set(S,'wiatr','25 m/s');S.hl=['p1'];}},
+ {t:'P1: unlock_state() – wyjście z sekcji', d:`Klucz oddany: <b>/pv_state = 1</b>. Nikt nie czekał, więc nikogo nie budzi.`,
+  c:'unlock_state();   // sem_post(/pv_state)', run:S=>{unlock(S);P(S,'p1','run','zapisane');S.hl=['p1'];}},
+ {t:'P1: notify_controllers() – budzi P2, P3, P4, P5', d:`P1 robi <b>sem_post</b> na budziku każdego sterownika. Każdy budzik: −1 → <b>0</b>, a śpiący proces się budzi.
+  Dzięki temu sterowniki nie sprawdzają w kółko „czy coś nowego?” – śpią, aż ktoś je obudzi.`,
+  c:'sem_post(&shm->notify[P_GRID]);  ... P_INVERTER, P_TRACKER, P_THERMAL',
+  fly:[['p1','nP2','post','post'],['p1','nP3','post','post'],['p1','nP4','post','post'],['p1','nP5','post','post']],
+  run:S=>{notifyAll(S);S.hl=['p2','p3','p4','p5'];}},
+ {t:'P2–P5 naraz chcą klucza – wartość spada do −3!', d:`Wszystkie cztery robią <b>lock_state()</b> w tej samej chwili.
+  <b>P2</b> pierwszy: 1 → 0, wchodzi. <b>P3</b>: 0 → −1, czeka. <b>P4</b>: −1 → −2, czeka. <b>P5</b>: −2 → <b>−3</b>, czeka.<br>
+  <b>To jest pytanie z obrony:</b> −3 oznacza, że <b>trzy procesy czekają</b> w kolejce semafora. (Wersja POSIX pokazuje to inaczej – przełącz u góry.)`,
+  c:'lock_state();   // każdy: sem_wait(/pv_state)',
+  run:S=>{['p2','p3','p4','p5'].forEach(id=>lock(S,id));S.hl=['p2','p3','p4','p5'];}},
+ {t:'P2 kopiuje dane i oddaje klucz: −3 → −2, budzi P3', d:`P2 kopiuje to, czego potrzebuje (napięcie sieci), do zmiennych lokalnych i od razu robi <b>unlock_state()</b>.
+  <b>sem_post</b>: −3 + 1 = <b>−2</b>. Wartość ≤ 0, więc ktoś czeka → <b>budzi jednego (P3)</b>. Zostało dwóch czekających.`,
+  c:'unlock_state();   // sem_post: -3 -> -2, budzi P3',
+  run:S=>{unlock(S);P(S,'p2','run','liczy (poza sekcją)');S.hl=['p2','p3'];}},
+ {t:'P3 oddaje klucz: −2 → −1, budzi P4', d:`P3 skopiował dane falowników. <b>sem_post</b>: −2 → <b>−1</b>, budzi P4. Czeka już tylko P5.`,
+  c:'unlock_state();   // -2 -> -1', run:S=>{unlock(S);P(S,'p3','run','liczy (poza sekcją)');S.hl=['p3','p4'];}},
+ {t:'P4 kopiuje „wiatr = 25” i oddaje klucz: −1 → 0, budzi P5', d:`P4 ma w zmiennej lokalnej wiatr = 25. <b>sem_post</b>: −1 → <b>0</b>, budzi P5 (ostatni czekający).`,
+  c:'float wind = shm->meas[S_WIND];\nunlock_state();   // -1 -> 0', fly:[['row:wiatr','p4','25','data']],
+  run:S=>{unlock(S);P(S,'p4','run','ma kopię: wiatr 25');S.hl=['p4','p5'];}},
+ {t:'P5 oddaje klucz: 0 → 1 – nikt już nie czeka', d:`Wartość wraca do <b>1</b> – klucz wolny, kolejka pusta. Cała kolejka przeszła po kolei, nikt nie był w sekcji naraz z innym.`,
+  c:'unlock_state();   // 0 -> 1', run:S=>{unlock(S);P(S,'p5','run','liczy (poza sekcją)');S.hl=['p5'];}},
+ {t:'Obliczenia POZA sekcją krytyczną: P4 decyduje STOW', d:`Każdy sterownik liczy na swoich kopiach – bez klucza, więc nikogo nie blokuje.
+  P2, P3, P5: nic się nie zmieniło. <b>P4: 25 &gt; 18 m/s → panele trzeba złożyć (STOW)</b>, żeby wiatr ich nie zniszczył.`,
+  c:'if (wind > WIND_STOW)   // 18 m/s\n    trk = TRK_STOW;',
+  run:S=>{['p2','p3','p5'].forEach(id=>P(S,id,'run','bez zmian'));P(S,'p4','run','25 > 18 → STOW!');S.hl=['p4'];}},
+ {t:'P4 zapisuje wynik (krótka sekcja krytyczna)', d:`<b>lock_state()</b> (1 → 0), zapis: <b>trackery = STOW</b> i bit przyczyny „wiatr” w masce alarmów, <b>unlock_state()</b> (0 → 1).`,
+  c:'lock_state();\nshm->trk = TRK_STOW;\nset_cond(C_WIND, 1);\nunlock_state();', fly:[['p4','row:trk','STOW','data']],
+  run:S=>{lock(S,'p4');set(S,'trk','STOW (złożone)');set(S,'cond','C_WIND (wiatr)');unlock(S);P(S,'p4','run','zapisał STOW');S.hl=['p4'];}},
+ {t:'P4 wysyła zdarzenie do kolejki /pv_events', d:`Zdarzenie „wiatr 25 m/s – STOW” idzie <b>kolejką komunikatów</b>, nie pamięcią dzieloną – bo nie może zginąć ani zostać nadpisane.
+  Priorytet = WARN. Kolejka ma <b>O_NONBLOCK</b>: gdyby była pełna, P4 nie stanie.`,
+  c:'send_event(ALARM_WARN, "wiatr %.1f m/s - STOW", wind);\n// mq_send(/pv_events, ..., priorytet = WARN)', fly:[['p4','evq','WARN: wiatr','event']],
+  run:S=>{S.evq.push({t:'WARN wiatr',c:'#f59e0b'});S.hl=['p4'];}},
+ {t:'P7 odbiera zdarzenie i zapala alarm WARN', d:`P7 spał w <b>mq_timedreceive</b> – kolejka sama go budzi (synchronizację robi system). Zapisuje zdarzenie do dziennika,
+  pod kluczem czyta maskę alarmów: jest bit wiatru (ostrzeżenie) → <b>alarm WARN</b>.`,
+  c:'mq_timedreceive(q, &ev, ...);\nalarm = (cond & C_CRIT_MASK) ? CRIT : (cond ? WARN : NONE);', fly:[['evq','p7','WARN: wiatr','event']],
+  run:S=>{S.evq.shift();P(S,'p7','run','dziennik: WARN wiatr');S.alarm='WARN';S.hl=['p7'];}},
+ {t:'Koniec cyklu – wszyscy znów śpią', d:`P1 znów śpi na <b>full</b>, sterowniki na <b>notify</b> (wartości wracają do −1). Za 0,5 s pvsim przyśle kolejne pomiary i wszystko się powtórzy.
+  <br><b>Podsumowanie:</b> bufor + 3 semafory (empty, full, mutex) → P1 → sekcja krytyczna /pv_state → budziki notify → sterowniki → kolejka → P7.`,
+  c:'', run:S=>{backToSleep(S);P(S,'pvsim','idle','co 0,5 s: 10 pomiarów');S.hl=[];}},
+]};
+
+SC.operator = {name:'2. Operator: limit 60', steps:[
+ {t:'Start – operator jest zalogowany', d:`Operator pracuje w programie <b>pvctl</b> (jest już zalogowany hasłem). P8 śpi, czekając na kolejce poleceń <b>/pv_cmd</b>.`, c:'', run:S=>{}},
+ {t:'Operator wpisuje „limit 60”', d:`Chce ograniczyć moc falowników do <b>60 %</b>.`, c:'pvctl> limit 60', run:S=>{P(S,'pvctl','run','wpisuje: limit 60');S.hl=['pvctl'];}},
+ {t:'pvctl wysyła polecenie kolejką /pv_cmd', d:`Polecenie trafia do <b>kolejki komunikatów</b>. Razem z nim idzie PID konsoli – żeby P8 wiedział, komu odpowiedzieć.`,
+  c:'mq_send(/pv_cmd, "limit 60", ...)', fly:[['pvctl','cmdq','limit 60','cmd']], run:S=>{S.cmdq.push({t:'limit 60',c:'#8b5cf6'});P(S,'pvctl','sleep','czeka na odpowiedź');}},
+ {t:'P8 budzi się i sprawdza argument', d:`Kolejka budzi P8 (mq_receive). <b>parse_limit()</b>: cały napis musi być liczbą 0–100. „60” – OK.
+  (Gdyby operator wpisał „limit abc”, P8 odpowiedziałby „użycie: limit &lt;0..100&gt;” i nic nie zmienił – to nasza poprawka.)`,
+  c:'mq_receive(q, &c, ...);\nparse_limit("60", &lim);   // OK', fly:[['cmdq','p8','limit 60','cmd']],
+  run:S=>{S.cmdq.shift();P(S,'p8','run','limit 60 – poprawny');S.hl=['p8'];}},
+ {t:'P8 zapisuje limit w sekcji krytycznej', d:`<b>lock_state()</b> 1 → 0, zapis <b>limit mocy = 60 %</b>, <b>unlock_state()</b> 0 → 1. P8 niczego nie wyłącza sam – tylko zapisuje decyzję.`,
+  c:'lock_state(); shm->admin_limit = 60; unlock_state();', fly:[['p8','row:limit','60 %','data']],
+  run:S=>{lock(S,'p8');set(S,'limit','60 %');unlock(S);P(S,'p8','run','zapisał limit');S.hl=['p8'];}},
+ {t:'P8 odpowiada operatorowi', d:`Odpowiedź idzie <b>osobną kolejką</b> /pv_reply_&lt;PID&gt; – każda konsola ma swoją, więc dwóch operatorów może pracować naraz.`,
+  c:'mq_send(/pv_reply_<pid>, "limit mocy = 60 %")', fly:[['p8','pvctl','OK 60 %','cmd']],
+  run:S=>{P(S,'pvctl','idle','„limit mocy = 60 %”');S.hl=['pvctl'];}},
+ {t:'P8: notify_controllers() – budzi sterowniki', d:`Żeby zmiana zadziałała od razu, a nie dopiero przy następnym pomiarze, P8 też robi <b>sem_post</b> na budzikach P2–P5.`,
+  c:'notify_controllers();', fly:[['p8','nP2','post','post'],['p8','nP3','post','post'],['p8','nP4','post','post'],['p8','nP5','post','post']],
+  run:S=>{notifyAll(S);S.hl=['p2','p3','p4','p5'];}},
+ {t:'Sterowniki po kolei przez sekcję krytyczną', d:`Jak w scenariuszu 1: wszyscy naraz robią lock_state() → wartość spada do <b>−3</b> (trzech czeka), potem każdy unlock budzi następnego, aż wartość wróci do <b>1</b>.`,
+  c:'lock_state() x4  →  1, 0, -1, -2, -3\nunlock_state() x4 → -2, -1, 0, 1',
+  run:S=>{['p2','p3','p4','p5'].forEach(id=>lock(S,id));}},
+ {t:'…każdy kopiuje dane i oddaje klucz', d:`Kolejno: −3 → −2 (budzi P3) → −1 (budzi P4) → 0 (budzi P5) → 1. Każdy ma już kopię „limit = 60”.`,
+  c:'', run:S=>{for(let i=0;i<4;i++)unlock(S);['p2','p3','p4','p5'].forEach(id=>P(S,id,'run','liczy (poza sekcją)'));}},
+ {t:'P3: limit 60 < 100 → falowniki LIMITED', d:`Automat stanów falownika: nie ma awarii, sieć jest, jest dzień, limit &lt; 100 → stan <b>LIMITED</b>.
+  P3 zapisuje to w krótkiej sekcji krytycznej.`,
+  c:'else if (limit < 100) nst[x] = INV_LIMITED;\nlock_state(); shm->inv[x] = nst[x]; unlock_state();', fly:[['p3','row:inv','LIMITED','data']],
+  run:S=>{lock(S,'p3');set(S,'inv','LIMITED 60 %');unlock(S);['p2','p4','p5'].forEach(id=>P(S,id,'run','bez zmian'));P(S,'p3','run','→ LIMITED 60 %');S.hl=['p3'];}},
+ {t:'Informacja trafia do dziennika', d:`Zdarzenie „limit mocy 60 %” (priorytet: informacja) → kolejka → P7 zapisuje w dzienniku. To nie jest problem, więc alarm zostaje <b>OK</b>.`,
+  c:'send_event(ALARM_NONE, "limit mocy %d %%", lim);', fly:[['p3','evq','INFO','event'],['evq','p7','INFO','event']],
+  run:S=>{P(S,'p7','run','dziennik: limit 60 %');S.hl=['p7'];}},
+ {t:'Koniec – wszyscy znów śpią', d:`Operator zmienił zachowanie farmy, a <b>żaden proces nie sterował innym bezpośrednio</b>: P8 zapisał decyzję w pamięci i obudził sterowniki, a P3 sam zmienił stan falowników.`,
+  c:'', run:S=>{backToSleep(S);S.hl=[];}},
+]};
+
+SC.shutdown = {name:'3. Zamknięcie (sygnały)', steps:[
+ {t:'Start – system pracuje', d:`Za chwilę operator zamknie cały system. Zobaczysz <b>sygnały</b> i <b>stany bezpieczne</b>.`, c:'', run:S=>{}},
+ {t:'Operator: shutdown → P8', d:`Polecenie idzie kolejką /pv_cmd do P8.`, c:'pvctl> shutdown', fly:[['pvctl','cmdq','shutdown','cmd'],['cmdq','p8','shutdown','cmd']],
+  run:S=>{P(S,'p8','run','shutdown');S.hl=['p8'];}},
+ {t:'P8 wysyła SIGTERM do nadzorcy', d:`<b>SIGTERM</b> = „zakończ się porządnie”. Handler sygnału w nadzorcy robi tylko jedno: <b>stop_flag = 1</b>.
+  sleep(1) nadzorcy zostaje przerwany, pętla główna się kończy.`,
+  c:'kill(shm->supervisor_pid, SIGTERM);\n// handler: stop_flag = 1;', fly:[['p8','sup','SIGTERM','sig']],
+  run:S=>{P(S,'sup','run','stop_flag = 1');S.hl=['sup'];}},
+ {t:'Nadzorca: tryb SHUTDOWN i SIGTERM do wszystkich dzieci', d:`Pod kluczem ustawia <b>tryb = SHUTDOWN</b>, potem wysyła <b>SIGTERM</b> do każdego procesu P1–P8.`,
+  c:'lock_state(); shm->mode = MODE_SHUTDOWN; unlock_state();\nfor (...) kill(pid, SIGTERM);',
+  fly:['p1','p2','p3','p4','p5','p6','p7','p8'].map(id=>['sup',id,'SIGTERM','sig']),
+  run:S=>{lock(S,'sup');set(S,'mode','SHUTDOWN');unlock(S);P(S,'sup','run','wysłał SIGTERM');S.hl=['sup'];}},
+ {t:'Sygnał przerywa czekanie (EINTR)', d:`Procesy spały w sem_wait / mq_receive. Sygnał je <b>przerywa</b> (funkcja zwraca −1, errno = EINTR) –
+  bo celowo nie używamy SA_RESTART. Każdy wraca do pętli <b>while (!stop_flag)</b> i widzi flagę.
+  Wychodzą z kolejek semaforów – wartości wracają do 0.`,
+  c:'while (!stop_flag) { ... }   // flaga = 1 -> koniec pętli',
+  run:S=>{['full','nP2','nP3','nP4','nP5'].forEach(k=>{const s=S.sem[k];while(s.q.length){s.q.shift();s.v++;}S.semhl.push(k);});
+    ['p1','p2','p3','p4','p5','p6','p7','p8'].forEach(id=>P(S,id,'run','stop_flag = 1'));S.hl=['p1','p2','p3','p4','p5','p6','p7','p8'];}},
+ {t:'Każdy ustawia STAN BEZPIECZNY', d:`Proces kończy pętlę <b>poza sekcją krytyczną</b> (nie zginie z kluczem w kieszeni) i zostawia swój obiekt w bezpiecznym stanie:
+  P2 otwiera stycznik, P3 wyłącza falowniki, P4 składa panele, P5 wyłącza wentylator, P6 zapisuje energię do pliku.`,
+  c:'lock_state(); shm->gcb = 0; unlock_state();   // P2 – przykład',
+  fly:[['p2','row:gcb','GCB=0','data'],['p3','row:inv','OFF','data'],['p4','row:trk','STOW','data'],['p5','row:fan','OFF','data']],
+  run:S=>{set(S,'gcb','OTWARTY');set(S,'inv','OFF');set(S,'trk','STOW (złożone)');set(S,'fan','OFF');
+    P(S,'p6','run','zapisał energię do pliku');['p1','p2','p3','p4','p5','p7','p8'].forEach(id=>P(S,id,'run','stan bezpieczny'));}},
+ {t:'Dzieci kończą działanie', d:`Każde dziecko wywołuje exit(). Przez chwilę są <b>zombie</b> – zakończone, ale rodzic jeszcze nie odebrał ich kodu wyjścia.`,
+  c:'exit(0);', run:S=>{['p1','p2','p3','p4','p5','p6','p7','p8'].forEach(id=>P(S,id,'dead','zombie'));}},
+ {t:'Nadzorca: wait() na każde dziecko', d:`Nadzorca czeka, aż <b>wszystkie</b> dzieci się zakończą, i odbiera ich kody – zombie znikają.
+  Dopiero teraz wolno usunąć semafory: gdyby zrobił to wcześniej, dziecko ustawiające stan bezpieczny sięgnęłoby po nieistniejący klucz.`,
+  c:'while (wait(NULL) > 0) ;', run:S=>{['p1','p2','p3','p4','p5','p6','p7','p8'].forEach(id=>P(S,id,'off','zakończony'));P(S,'sup','run','wszyscy odebrani');S.hl=['sup'];}},
+ {t:'ipc_destroy() – sprzątanie', d:`Nadzorca usuwa pamięć dzieloną (<b>shm_unlink</b>), semafor nazwany (<b>sem_unlink</b>), nienazwane (<b>sem_destroy</b>) i kolejki (<b>mq_unlink</b>).
+  pvsim w ciągu sekundy zauważa, że nadzorcy nie ma, i sam się kończy (nasza poprawka).`,
+  c:'sem_destroy(...); munmap(...); shm_unlink("/pv_shm");\nsem_close(...); sem_unlink("/pv_state"); mq_unlink(...);',
+  run:S=>{S.gone=true;P(S,'sup','off','koniec');P(S,'pvsim','off','„pvfarm zakończył pracę”');P(S,'p9','off','');P(S,'pvctl','off','');S.hl=[];}},
+]};
+
+SC.awaria = {name:'4. Proces padł (kill -9)', steps:[
+ {t:'Start – P5 pracuje normalnie', d:`Ktoś zaraz zabije proces P5 (temperatura) sygnałem <b>SIGKILL</b> (kill -9) – tego sygnału nie da się przechwycić.`, c:'', run:S=>{}},
+ {t:'kill -9 P5 – proces ginie od razu', d:`Bez sprzątania, w pół zdania. P5 śpi na budziku, więc <b>nie trzymał klucza /pv_state</b> – to ważne (patrz ostatni krok).
+  Teraz P5 jest <b>zombie</b>: już nie żyje, ale jego „kartka” z kodem zakończenia czeka na rodzica.`,
+  c:'$ kill -9 4425', fly:[['sup','p5','SIGKILL','sig']],
+  run:S=>{const s=S.sem.nP5;s.q=s.q.filter(x=>x!=='p5');s.v=0;S.semhl.push('nP5');P(S,'p5','dead','zombie (pid 4425)');S.hl=['p5'];}},
+ {t:'Nadzorca: waitpid() odbiera martwe dziecko', d:`Co sekundę nadzorca wywołuje <b>waitpid(-1, &status, WNOHANG)</b> (−1 = dowolne dziecko, WNOHANG = nie czekaj, jeśli nikt nie skończył).
+  Odbiera kod zakończenia – zombie znika. W tablicy procesów: „zabity sygnałem 9”, restarty: 1.`,
+  c:'while ((pid = waitpid(-1, &status, WNOHANG)) > 0) ...', fly:[['p5','sup','kod: sygnał 9','sig']],
+  run:S=>{P(S,'p5','off','odebrany – brak procesu');P(S,'sup','run','P5 zabity sygnałem 9');S.hl=['sup'];}},
+ {t:'Nadzorca: fork() – nowy P5', d:`<b>fork()</b> tworzy nowy proces: rodzic dostaje <b>PID dziecka</b>, dziecko dostaje <b>0</b> i uruchamia run_thermal().
+  Nowy P5 ma <b>nowy PID</b> i od razu ma dostęp do pamięci dzielonej i semaforów – bo były utworzone przed fork (MAP_SHARED).
+  Limit: 5 restartów, potem stan FAILED.`,
+  c:'pid_t pid = fork();\nif (pid == 0) { run_thermal(); exit(0); }   // dziecko\nshm->proc[P5].restarts++;              // rodzic',
+  fly:[['sup','p5','fork()','post']],
+  run:S=>{S.pid.p5=4512;P(S,'p5','run','nowy pid 4512 (restart 1)');P(S,'sup','run','restart P5 (1/5)');S.hl=['p5','sup'];}},
+ {t:'Nowy P5 zasypia na budziku', d:`Wszystko wraca do normy – reszta systemu nawet nie zauważyła przerwy.`,
+  c:'wait_for_data(P_THERMAL);', run:S=>{semWait(S,'nP5','p5','sleep');S.p.p5.msg='śpi na notify';S.p.p5.msg2='pid 4512';P(S,'sup','run','co 1 s: waitpid()');S.hl=['p5'];}},
+ {t:'A co, gdyby P5 zginął Z KLUCZEM? (ograniczenie)', d:`Gdyby kill -9 trafił P5 <b>w sekcji krytycznej</b>, nikt nigdy nie zrobiłby sem_post na /pv_state.
+  Wszyscy, którzy przyjdą po klucz, czekają w nieskończoność – <b>system staje</b>. To nasze znane ograniczenie.
+  <b>Rozwiązanie:</b> robust mutex (PTHREAD_MUTEX_ROBUST) – następny proces dostaje EOWNERDEAD i przejmuje klucz.
+  (W semaforach System V pomaga flaga SEM_UNDO.)`,
+  c:'// P5 w sekcji -> kill -9 -> /pv_state = 0 na zawsze\n// P1, P2, P3 ... -> sem_wait -> czekają bez końca',
+  run:S=>{S.sem.state.v=0;semWait(S,'state','p1','wait');semWait(S,'state','p2','wait');semWait(S,'state','p3','wait');
+    P(S,'p5','dead','zginął Z KLUCZEM');S.cs='p5';S.hl=['p5','p1','p2','p3'];}},
+]};
+
+/* ===================== TEKSTY DLA WERSJI POSIX ===================== */
+const POSIX_TXT = {
+ pomiar:{
+  0:{d:`Wszystkie procesy działają, ale prawie wszystkie <b>śpią</b> i nie zużywają procesora.
+   <b>P1</b> śpi na semaforze <b>full</b> (bufor pusty, nie ma czego odebrać). <b>P2–P5</b> śpią na swoich budzikach <b>notify</b>.
+   W POSIX wartość semafora <b>nigdy nie spada poniżej 0</b>: full = 0 i notify = 0, a to, że ktoś śpi, system pamięta osobno („czeka 1”).`},
+  5:{d:`<b>mutex</b> wraca do 1 (klucz oddany). <b>full</b>: 0 → 1, a ponieważ P1 na nim śpi, <b>sem_post budzi P1</b>.
+   P1 od razu kończy swoje sem_wait i zmniejsza full z powrotem do <b>0</b>.`},
+  12:{d:`P1 robi <b>sem_post</b> na budziku każdego sterownika. Każdy budzik: 0 → 1, śpiący sterownik się budzi i zmniejsza go z powrotem do <b>0</b>.
+   Dzięki temu sterowniki nie sprawdzają w kółko „czy coś nowego?” – śpią, aż ktoś je obudzi.`},
+  13:{t:'P2–P5 naraz chcą klucza – trzech czeka', d:`Wszystkie cztery robią <b>lock_state()</b> w tej samej chwili.
+   <b>P2</b> pierwszy: 1 → <b>0</b>, wchodzi. <b>P3, P4, P5</b> widzą 0 i <b>zasypiają</b> w kolejce semafora.
+   Wartość zostaje <b>0</b>, a czeka <b>3</b> procesy. (W definicji z wykładu ta sama sytuacja to wartość <b>−3</b> – przełącz wersję u góry.)`},
+  14:{t:'P2 kopiuje dane i oddaje klucz – budzi P3', d:`P2 kopiuje to, czego potrzebuje (napięcie sieci), do zmiennych lokalnych i od razu robi <b>unlock_state()</b>.
+   <b>sem_post</b>: ktoś czeka, więc semafor <b>budzi jednego (P3)</b>, który od razu bierze klucz. Wartość dalej <b>0</b>, czeka już 2.`,
+   c:'unlock_state();   // sem_post: budzi P3, wartość 0, czeka 2'},
+  15:{t:'P3 oddaje klucz – budzi P4', d:`P3 skopiował dane falowników. <b>sem_post</b> budzi P4. Wartość <b>0</b>, czeka już tylko P5.`, c:'unlock_state();   // budzi P4, czeka 1'},
+  16:{t:'P4 kopiuje „wiatr = 25” i oddaje klucz – budzi P5', d:`P4 ma w zmiennej lokalnej wiatr = 25. <b>sem_post</b> budzi P5 (ostatni czekający). Wartość <b>0</b>, czeka 0.`,
+   c:'float wind = shm->meas[S_WIND];\nunlock_state();   // budzi P5'},
+  17:{t:'P5 oddaje klucz: 0 → 1 – nikt już nie czeka', d:`Nikt nie czeka, więc sem_post po prostu zwiększa wartość do <b>1</b> – klucz wolny. Wszyscy przeszli po kolei, nikt nie był w sekcji naraz z innym.`},
+  22:{d:`P1 znów śpi na <b>full</b>, sterowniki na <b>notify</b> (wartości 0, czeka po 1). Za 0,5 s pvsim przyśle kolejne pomiary i wszystko się powtórzy.
+   <br><b>Podsumowanie:</b> bufor + 3 semafory (empty, full, mutex) → P1 → sekcja krytyczna /pv_state → budziki notify → sterowniki → kolejka → P7.`},
+ },
+ operator:{
+  7:{d:`Jak w scenariuszu 1: wszyscy naraz robią lock_state() → pierwszy wchodzi (wartość <b>0</b>), trzech <b>czeka</b> w kolejce semafora.`,
+   c:'lock_state() x4  →  1 → 0, potem trzech czeka'},
+  8:{d:`Kolejno: każdy unlock budzi następnego (P3, potem P4, potem P5), wartość cały czas 0. Ostatni unlock – nikt nie czeka – daje <b>1</b>. Każdy ma już kopię „limit = 60”.`},
+ },
+ shutdown:{
+  4:{d:`Procesy spały w sem_wait / mq_receive. Sygnał je <b>przerywa</b> (funkcja zwraca −1, errno = EINTR) –
+   bo celowo nie używamy SA_RESTART. Każdy wraca do pętli <b>while (!stop_flag)</b> i widzi flagę.
+   Nikt już nie czeka na semaforach – liczba czekających spada do 0.`},
+ },
+};
+let MODE='wyklad';
+function txt(i){const s=SC[cur].steps[i];const o=(MODE==='posix'&&POSIX_TXT[cur]&&POSIX_TXT[cur][i])||{};
+  return {t:o.t||s.t,d:o.d||s.d,c:o.c!==undefined?o.c:(s.c||'')};}
+
+/* ===================== RENDER ===================== */
+function semText(k,s){
+  const w=s.q.length, v=MODE==='posix'?Math.max(0,s.v):s.v;
+  return {v:String(v).replace('-','−'), p:w?`czeka ${w}`:''};
+}
+function render(S){
+  for(const id in BOX){
+    const st=S.p[id]||{st:'idle',msg:''}; const e=E.box[id];
+    e.g.setAttribute('class','box '+st.st+(S.hl.includes(id)?' hl':''));
+    e.s.textContent=(ICON[st.st]||'')+st.msg;
+    e.s2.textContent=st.msg2||'';
+  }
+  for(const k in E.sem){
+    const s=S.sem[k], t=semText(k,s), e=E.sem[k];
+    e.v.textContent=t.v; e.p.textContent=t.p;
+    const ng=MODE==='wyklad'&&s.v<0;
+    e.v.setAttribute('class','semv'+(ng?' neg':''));
+    e.g.setAttribute('class','sem'+(ng?' neg':'')+(S.semhl.includes(k)?' hl':''));
+    e.g.style.opacity=S.gone?.25:1;
+  }
+  E.semq.textContent=S.sem.state.q.length?('kolejka: '+S.sem.state.q.map(x=>x.toUpperCase()).join(', ')):'';
+  E.slots.forEach((r,i)=>r.setAttribute('class','slot'+(S.buf[i]?' full':'')));
+  E.bufin.textContent=`in = ${S.in}   out = ${S.out}   (zajęte: ${S.buf.filter(Boolean).length} z 16)`;
+  ROWS.forEach(([k])=>{E.rows[k].v.textContent=S.shm[k];E.rows[k].bg.setAttribute('class','rowbg'+(S.changed.includes(k)?' ch':''));});
+  E.shm.setAttribute('class','area'+(S.cs?' cs':'')+(S.gone?' gone':''));
+  E.buf.setAttribute('class','area'+(S.gone?' gone':''));
+  E.cs.textContent=S.gone?'USUNIĘTA (shm_unlink)':(S.cs?`🔒 w sekcji krytycznej: ${S.cs.toUpperCase()}`:'🔓 sekcja krytyczna wolna');
+  const chips=(g,list,x0,y0)=>{g.innerHTML='';list.forEach((m,i)=>{el('rect',{x:x0+i*96,y:y0,width:90,height:24,rx:6,fill:m.c,class:'chip'},g);
+    el('text',{x:x0+i*96+45,y:y0+16,'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:#fff'},g,m.t);});};
+  chips(E.evchips,S.evq,EVQ.x+10,EVQ.y+28); chips(E.cmdchips,S.cmdq,CMDQ.x+18,CMDQ.y+22);
+  const lc={OK:'#22c55e',WARN:'#f59e0b',CRIT:'#ef4444'}[S.alarm]; E.lamp.setAttribute('fill',lc); E.lampT.textContent=S.alarm;
+}
+
+/* ===================== ANIMACJA ŻETONÓW ===================== */
+const KIND={data:'#3b82f6',post:'#16a34a',event:'#f59e0b',cmd:'#8b5cf6',sig:'#ef4444'};
+function fly(a,b,label,kind,dur){
+  return new Promise(res=>{
+    const p=center(a),q=center(b);const g=el('g',{class:'tok'},gTok);
+    const w=Math.max(50,label.length*7.4+14);
+    el('rect',{x:-w/2,y:-12,width:w,height:24,rx:12,fill:KIND[kind]||'#555',stroke:'#0004'},g);
+    el('text',{x:0,y:4,'text-anchor':'middle'},g,label);
+    const t0=performance.now();
+    function f(t){let k=Math.min(1,(t-t0)/dur);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      g.setAttribute('transform',`translate(${p.x+(q.x-p.x)*e},${p.y+(q.y-p.y)*e})`);
+      if(k<1)requestAnimationFrame(f);else{setTimeout(()=>{g.remove();res();},120);}}
+    requestAnimationFrame(f);
+  });
+}
+
+/* ===================== STEROWANIE ===================== */
+let cur='pomiar', idx=0, playing=false, busy=false, token=0;
+const $=id=>document.getElementById(id);
+function stateAt(i){const S=fresh();idle(S);const st=SC[cur].steps;for(let k=0;k<=i;k++){S.changed=[];S.hl=[];S.semhl=[];st[k].run(S);}return S;}
+function showText(){
+  const st=txt(idx);
+  $('stepno').textContent=`${SC[cur].name} · krok ${idx+1} z ${SC[cur].steps.length} · ${MODE==='posix'?'wersja POSIX':'wersja z wykładu'}`;
+  $('title').textContent=st.t; $('desc').innerHTML=st.d; $('code').textContent=st.c;
+  $('modehint').innerHTML=MODE==='posix'
+   ?'<b>Wersja POSIX</b> (tak działa nasz kod): wartość semafora nigdy nie jest ujemna. Gdy jest 0, proces śpi, a „czeka N” pokazuje, ilu śpi.'
+   :'<b>Wersja z wykładu</b> (Dijkstra): sem_wait zawsze zmniejsza o 1, także poniżej zera. Wartość ujemna = tylu procesów czeka, np. −3 = trzech.';
+  [...$('dots').children].forEach((d,i)=>d.className=i<idx?'done':(i===idx?'cur':''));
+}
+function jump(i){token++;gTok.innerHTML='';idx=i;render(stateAt(idx));showText();}
+async function forward(){
+  const steps=SC[cur].steps; if(idx>=steps.length-1){return false;}
+  busy=true; const my=++token; const st=steps[idx+1];
+  const sp=+$('speed').value;
+  if(st.fly&&st.fly.length){await Promise.all(st.fly.map(f=>fly(f[0],f[1],f[2],f[3],900/sp)));}
+  if(my!==token){busy=false;return false;}
+  idx++; render(stateAt(idx)); showText(); busy=false; return true;
+}
+async function play(){
+  playing=true;$('bPlay').textContent='⏸ Pauza';
+  while(playing){
+    const ok=await forward(); if(!ok){break;}
+    const sp=+$('speed').value; const st=SC[cur].steps[idx];
+    const wait=(1600+txt(idx).d.replace(/<[^>]+>/g,'').length*28)/sp; const my=token;
+    await new Promise(r=>setTimeout(r,wait)); if(my!==token)break;
+  }
+  stop();
+}
+function stop(){playing=false;$('bPlay').textContent='▶ Odtwórz';}
+function setScenario(k){stop();cur=k;[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+  const d=$('dots');d.innerHTML='';SC[k].steps.forEach((s,i)=>{const e=document.createElement('span');e.title=`${i+1}. ${s.t}`;e.onclick=()=>{stop();jump(i);};d.appendChild(e);});
+  jump(0);}
+for(const k in SC){const b=document.createElement('button');b.textContent=SC[k].name;b.dataset.k=k;b.onclick=()=>setScenario(k);$('tabs').appendChild(b);}
+$('bFirst').onclick=()=>{stop();jump(0);};
+$('bPrev').onclick=()=>{stop();if(idx>0)jump(idx-1);};
+$('bNext').onclick=()=>{stop();if(!busy)forward();};
+$('bPlay').onclick=()=>{if(playing){stop();token++;}else{if(idx>=SC[cur].steps.length-1)jump(0);play();}};
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();$('bNext').click();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();$('bPrev').click();}else if(e.key===' '){e.preventDefault();$('bPlay').click();}});
+[...$('modes').querySelectorAll('button')].forEach(b=>b.onclick=()=>{MODE=b.dataset.m;
+  [...$('modes').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));render(stateAt(idx));showText();});
+setScenario('pomiar');
+</script>
+</body>
+</html>
