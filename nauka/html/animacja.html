@@ -237,13 +237,13 @@ function fresh(){
     buf:Array(16).fill(null), in:0, out:0,
     shm:{wiatr:'5 m/s',vgrid:'230 V',tinv:'30 °C',gcb:'ZAMKNIĘTY',inv:'MPPT (pełna moc)',trk:'śledzą słońce',
          fan:'OFF',limit:'100 %',cond:'0 (brak przyczyn)',mode:'RUN',energy:'1520 Wh'},
-    p:{}, cs:null, evq:[], cmdq:[], alarm:'OK', gone:false, changed:[], hl:[], semhl:[], pid:{p5:4425}
+    p:{}, flash:{}, cs:null, evq:[], cmdq:[], alarm:'OK', gone:false, changed:[], hl:[], semhl:[], pid:{p5:4425}
   };
 }
 function P(S,id,st,msg,msg2){S.p[id]={st,msg:msg||'',msg2:msg2||''};}
 // definicja z wykładu: P: v--, jeśli v<0 -> czekaj;  V: v++, jeśli v<=0 -> obudź jednego
 function semWait(S,k,id,how){const s=S.sem[k];s.v--;S.semhl.push(k);if(s.v<0){s.q.push(id);P(S,id,how||'wait',how==='sleep'?`śpi na ${SEMPOS[k].name}`:`czeka na ${SEMPOS[k].name}`);return false;}return true;}
-function semPost(S,k){const s=S.sem[k];s.v++;S.semhl.push(k);if(s.v<=0){return s.q.shift();}return null;}
+function semPost(S,k){const s=S.sem[k];s.v++;S.semhl.push(k);if(s.v<=0){const w=s.q.shift();S.flash[k]=w;return w;}return null;}
 function lock(S,id){const ok=semWait(S,'state',id,'wait');if(ok){S.cs=id;P(S,id,'run','w sekcji krytycznej');}return ok;}
 function unlock(S){const w=semPost(S,'state');S.cs=null;if(w){S.cs=w;P(S,w,'run','w sekcji krytycznej');}return w;}
 function set(S,k,v){S.shm[k]=v;S.changed.push(k);}
@@ -555,7 +555,7 @@ function semText(k,s){
   const w=s.q.length, v=MODE==='posix'?Math.max(0,s.v):s.v;
   return {v:String(v).replace('-','−'), p:w?`czeka ${w}`:''};
 }
-function render(S){
+function render(S,transient){
   for(const id in BOX){
     const st=S.p[id]||{st:'idle',msg:''}; const e=E.box[id];
     e.g.setAttribute('class','box '+st.st+(S.hl.includes(id)?' hl':''));
@@ -563,7 +563,8 @@ function render(S){
     e.s2.textContent=st.msg2||'';
   }
   for(const k in E.sem){
-    const s=S.sem[k], t=semText(k,s), e=E.sem[k];
+    const s=S.sem[k], e=E.sem[k];
+    const t=(transient&&MODE==='posix'&&S.flash[k])?{v:'1',p:(k[0]==="n"?"":"post → 1, ")+`budzi ${S.flash[k].toUpperCase()}`}:semText(k,s);
     e.v.textContent=t.v; e.p.textContent=t.p;
     const ng=MODE==='wyklad'&&s.v<0;
     e.v.setAttribute('class','semv'+(ng?' neg':''));
@@ -604,13 +605,13 @@ function fly(a,b,label,kind,dur){
 /* ===================== STEROWANIE ===================== */
 let cur='pomiar', idx=0, playing=false, busy=false, token=0;
 const $=id=>document.getElementById(id);
-function stateAt(i){const S=fresh();idle(S);const st=SC[cur].steps;for(let k=0;k<=i;k++){S.changed=[];S.hl=[];S.semhl=[];st[k].run(S);}return S;}
+function stateAt(i){const S=fresh();idle(S);const st=SC[cur].steps;for(let k=0;k<=i;k++){S.changed=[];S.hl=[];S.semhl=[];S.flash={};st[k].run(S);}return S;}
 function showText(){
   const st=txt(idx);
   $('stepno').textContent=`${SC[cur].name} · krok ${idx+1} z ${SC[cur].steps.length} · ${MODE==='posix'?'wersja POSIX':'wersja z wykładu'}`;
   $('title').textContent=st.t; $('desc').innerHTML=st.d; $('code').textContent=st.c;
   $('modehint').innerHTML=MODE==='posix'
-   ?'<b>Wersja POSIX</b> (tak działa nasz kod): wartość semafora nigdy nie jest ujemna. Gdy jest 0, proces śpi, a „czeka N” pokazuje, ilu śpi.'
+   ?'<b>Wersja POSIX</b> (tak działa nasz kod): wartość semafora nigdy nie jest ujemna. Gdy jest 0, proces śpi, a „czeka N” pokazuje, ilu śpi. Przy budzeniu na chwilę widać 1 (sem_post), a zaraz 0, bo obudzony proces od razu je zabiera.'
    :'<b>Wersja z wykładu</b> (Dijkstra): sem_wait zawsze zmniejsza o 1, także poniżej zera. Wartość ujemna = tylu procesów czeka, np. −3 = trzech.';
   [...$('dots').children].forEach((d,i)=>d.className=i<idx?'done':(i===idx?'cur':''));
 }
@@ -621,7 +622,13 @@ async function forward(){
   const sp=+$('speed').value;
   if(st.fly&&st.fly.length){await Promise.all(st.fly.map(f=>fly(f[0],f[1],f[2],f[3],900/sp)));}
   if(my!==token){busy=false;return false;}
-  idx++; render(stateAt(idx)); showText(); busy=false; return true;
+  idx++; const S=stateAt(idx);
+  if(MODE==='posix'&&Object.keys(S.flash).length){
+    render(S,true); showText();
+    await new Promise(r=>setTimeout(r,1300/sp));
+    if(my!==token){busy=false;return false;}
+  }
+  render(S); showText(); busy=false; return true;
 }
 async function play(){
   playing=true;$('bPlay').textContent='⏸ Pauza';
