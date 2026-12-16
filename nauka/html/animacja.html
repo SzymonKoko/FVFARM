@@ -78,6 +78,7 @@
 <header>
   <h1>FVFARM – jak to działa (animacja)</h1>
   <div class="tabs" id="tabs"></div>
+  <div class="tabs" id="modes"><span class="stepno" style="margin-right:4px">Semafory:</span><button data-m="wyklad" class="on">wykład (mogą być ujemne)</button> <button data-m="posix">POSIX (nigdy &lt; 0)</button></div>
 </header>
 <div class="wrap">
   <div class="stage"><svg id="svg" viewBox="0 0 1130 690" role="img" aria-label="Schemat procesów"></svg></div>
@@ -107,8 +108,7 @@
       <span><i style="background:#ef4444"></i>sygnał (SIGTERM)</span>
       <span><i style="background:var(--gold)"></i>ramka = tu się dzieje</span>
     </div>
-    <div class="hint"><b>Liczby na semaforach:</b> duża liczba to wartość wg definicji z wykładu (ujemna = tylu czeka).
-    Pod nią to samo w POSIX: wartość nigdy &lt; 0, a czekających liczy się osobno.</div>
+    <div class="hint" id="modehint"></div>
   </div>
 </div>
 
@@ -272,7 +272,7 @@ SC.pomiar = {name:'1. Pomiar: wiatr 25 m/s', steps:[
  {t:'Start – system czeka', d:`Wszystkie procesy działają, ale prawie wszystkie <b>śpią</b> i nie zużywają procesora.
   <b>P1</b> śpi na semaforze <b>full</b> (bufor pusty, nie ma czego odebrać). <b>P2–P5</b> śpią na swoich budzikach <b>notify</b>.
   Zwróć uwagę na liczby: <b>full = −1</b> i <b>notify = −1</b> – według definicji z wykładu wartość ujemna oznacza, ile procesów czeka.
-  W POSIX zobaczysz tam 0 i „czeka 1”.`, c:'', run:S=>{}},
+  (W wersji POSIX zobaczysz tam 0 – przełącznik u góry.)`, c:'', run:S=>{}},
  {t:'pvsim mierzy wiatr: 25 m/s', d:`Symulator czujników (pvsim) ma nowy pomiar: <b>wiatr = 25 m/s</b>. To jest <b>producent</b> –
   musi włożyć pomiar do bufora, z którego odbierze go P1.`, c:'sensor_frame_t f = { S_WIND, 25 };',
   run:S=>{P(S,'pvsim','run','ma pomiar: wiatr 25');S.hl=['pvsim'];}},
@@ -312,7 +312,7 @@ SC.pomiar = {name:'1. Pomiar: wiatr 25 m/s', steps:[
   run:S=>{notifyAll(S);S.hl=['p2','p3','p4','p5'];}},
  {t:'P2–P5 naraz chcą klucza – wartość spada do −3!', d:`Wszystkie cztery robią <b>lock_state()</b> w tej samej chwili.
   <b>P2</b> pierwszy: 1 → 0, wchodzi. <b>P3</b>: 0 → −1, czeka. <b>P4</b>: −1 → −2, czeka. <b>P5</b>: −2 → <b>−3</b>, czeka.<br>
-  <b>To jest pytanie z obrony:</b> −3 oznacza, że <b>trzy procesy czekają</b> w kolejce semafora. W POSIX wartość pokaże 0, a czekających 3.`,
+  <b>To jest pytanie z obrony:</b> −3 oznacza, że <b>trzy procesy czekają</b> w kolejce semafora. (Wersja POSIX pokazuje to inaczej – przełącz u góry.)`,
   c:'lock_state();   // każdy: sem_wait(/pv_state)',
   run:S=>{['p2','p3','p4','p5'].forEach(id=>lock(S,id));S.hl=['p2','p3','p4','p5'];}},
  {t:'P2 kopiuje dane i oddaje klucz: −3 → −2, budzi P3', d:`P2 kopiuje to, czego potrzebuje (napięcie sieci), do zmiennych lokalnych i od razu robi <b>unlock_state()</b>.
@@ -442,10 +442,48 @@ SC.awaria = {name:'4. Proces padł (kill -9)', steps:[
     P(S,'p5','dead','zginął Z KLUCZEM');S.cs='p5';S.hl=['p5','p1','p2','p3'];}},
 ]};
 
+/* ===================== TEKSTY DLA WERSJI POSIX ===================== */
+const POSIX_TXT = {
+ pomiar:{
+  0:{d:`Wszystkie procesy działają, ale prawie wszystkie <b>śpią</b> i nie zużywają procesora.
+   <b>P1</b> śpi na semaforze <b>full</b> (bufor pusty, nie ma czego odebrać). <b>P2–P5</b> śpią na swoich budzikach <b>notify</b>.
+   W POSIX wartość semafora <b>nigdy nie spada poniżej 0</b>: full = 0 i notify = 0, a to, że ktoś śpi, system pamięta osobno („czeka 1”).`},
+  5:{d:`<b>mutex</b> wraca do 1 (klucz oddany). <b>full</b>: 0 → 1, a ponieważ P1 na nim śpi, <b>sem_post budzi P1</b>.
+   P1 od razu kończy swoje sem_wait i zmniejsza full z powrotem do <b>0</b>.`},
+  12:{d:`P1 robi <b>sem_post</b> na budziku każdego sterownika. Każdy budzik: 0 → 1, śpiący sterownik się budzi i zmniejsza go z powrotem do <b>0</b>.
+   Dzięki temu sterowniki nie sprawdzają w kółko „czy coś nowego?” – śpią, aż ktoś je obudzi.`},
+  13:{t:'P2–P5 naraz chcą klucza – trzech czeka', d:`Wszystkie cztery robią <b>lock_state()</b> w tej samej chwili.
+   <b>P2</b> pierwszy: 1 → <b>0</b>, wchodzi. <b>P3, P4, P5</b> widzą 0 i <b>zasypiają</b> w kolejce semafora.
+   Wartość zostaje <b>0</b>, a czeka <b>3</b> procesy. (W definicji z wykładu ta sama sytuacja to wartość <b>−3</b> – przełącz wersję u góry.)`},
+  14:{t:'P2 kopiuje dane i oddaje klucz – budzi P3', d:`P2 kopiuje to, czego potrzebuje (napięcie sieci), do zmiennych lokalnych i od razu robi <b>unlock_state()</b>.
+   <b>sem_post</b>: ktoś czeka, więc semafor <b>budzi jednego (P3)</b>, który od razu bierze klucz. Wartość dalej <b>0</b>, czeka już 2.`,
+   c:'unlock_state();   // sem_post: budzi P3, wartość 0, czeka 2'},
+  15:{t:'P3 oddaje klucz – budzi P4', d:`P3 skopiował dane falowników. <b>sem_post</b> budzi P4. Wartość <b>0</b>, czeka już tylko P5.`, c:'unlock_state();   // budzi P4, czeka 1'},
+  16:{t:'P4 kopiuje „wiatr = 25” i oddaje klucz – budzi P5', d:`P4 ma w zmiennej lokalnej wiatr = 25. <b>sem_post</b> budzi P5 (ostatni czekający). Wartość <b>0</b>, czeka 0.`,
+   c:'float wind = shm->meas[S_WIND];\nunlock_state();   // budzi P5'},
+  17:{t:'P5 oddaje klucz: 0 → 1 – nikt już nie czeka', d:`Nikt nie czeka, więc sem_post po prostu zwiększa wartość do <b>1</b> – klucz wolny. Wszyscy przeszli po kolei, nikt nie był w sekcji naraz z innym.`},
+  22:{d:`P1 znów śpi na <b>full</b>, sterowniki na <b>notify</b> (wartości 0, czeka po 1). Za 0,5 s pvsim przyśle kolejne pomiary i wszystko się powtórzy.
+   <br><b>Podsumowanie:</b> bufor + 3 semafory (empty, full, mutex) → P1 → sekcja krytyczna /pv_state → budziki notify → sterowniki → kolejka → P7.`},
+ },
+ operator:{
+  7:{d:`Jak w scenariuszu 1: wszyscy naraz robią lock_state() → pierwszy wchodzi (wartość <b>0</b>), trzech <b>czeka</b> w kolejce semafora.`,
+   c:'lock_state() x4  →  1 → 0, potem trzech czeka'},
+  8:{d:`Kolejno: każdy unlock budzi następnego (P3, potem P4, potem P5), wartość cały czas 0. Ostatni unlock – nikt nie czeka – daje <b>1</b>. Każdy ma już kopię „limit = 60”.`},
+ },
+ shutdown:{
+  4:{d:`Procesy spały w sem_wait / mq_receive. Sygnał je <b>przerywa</b> (funkcja zwraca −1, errno = EINTR) –
+   bo celowo nie używamy SA_RESTART. Każdy wraca do pętli <b>while (!stop_flag)</b> i widzi flagę.
+   Nikt już nie czeka na semaforach – liczba czekających spada do 0.`},
+ },
+};
+let MODE='wyklad';
+function txt(i){const s=SC[cur].steps[i];const o=(MODE==='posix'&&POSIX_TXT[cur]&&POSIX_TXT[cur][i])||{};
+  return {t:o.t||s.t,d:o.d||s.d,c:o.c!==undefined?o.c:(s.c||'')};}
+
 /* ===================== RENDER ===================== */
 function semText(k,s){
-  const posix=Math.max(0,s.v), w=s.q.length;
-  return {v:String(s.v).replace('-','−'), p:`POSIX ${posix}${w?` · czeka ${w}`:''}`};
+  const w=s.q.length, v=MODE==='posix'?Math.max(0,s.v):s.v;
+  return {v:String(v).replace('-','−'), p:w?`czeka ${w}`:''};
 }
 function render(S){
   for(const id in BOX){
@@ -457,8 +495,9 @@ function render(S){
   for(const k in E.sem){
     const s=S.sem[k], t=semText(k,s), e=E.sem[k];
     e.v.textContent=t.v; e.p.textContent=t.p;
-    e.v.setAttribute('class','semv'+(s.v<0?' neg':''));
-    e.g.setAttribute('class','sem'+(s.v<0?' neg':'')+(S.semhl.includes(k)?' hl':''));
+    const ng=MODE==='wyklad'&&s.v<0;
+    e.v.setAttribute('class','semv'+(ng?' neg':''));
+    e.g.setAttribute('class','sem'+(ng?' neg':'')+(S.semhl.includes(k)?' hl':''));
     e.g.style.opacity=S.gone?.25:1;
   }
   E.semq.textContent=S.sem.state.q.length?('kolejka: '+S.sem.state.q.map(x=>x.toUpperCase()).join(', ')):'';
@@ -495,9 +534,12 @@ let cur='pomiar', idx=0, playing=false, busy=false, token=0;
 const $=id=>document.getElementById(id);
 function stateAt(i){const S=fresh();idle(S);const st=SC[cur].steps;for(let k=0;k<=i;k++){S.changed=[];S.hl=[];S.semhl=[];st[k].run(S);}return S;}
 function showText(){
-  const st=SC[cur].steps[idx];
-  $('stepno').textContent=`${SC[cur].name} · krok ${idx+1} z ${SC[cur].steps.length}`;
-  $('title').textContent=st.t; $('desc').innerHTML=st.d; $('code').textContent=st.c||'';
+  const st=txt(idx);
+  $('stepno').textContent=`${SC[cur].name} · krok ${idx+1} z ${SC[cur].steps.length} · ${MODE==='posix'?'wersja POSIX':'wersja z wykładu'}`;
+  $('title').textContent=st.t; $('desc').innerHTML=st.d; $('code').textContent=st.c;
+  $('modehint').innerHTML=MODE==='posix'
+   ?'<b>Wersja POSIX</b> (tak działa nasz kod): wartość semafora nigdy nie jest ujemna. Gdy jest 0, proces śpi, a „czeka N” pokazuje, ilu śpi.'
+   :'<b>Wersja z wykładu</b> (Dijkstra): sem_wait zawsze zmniejsza o 1, także poniżej zera. Wartość ujemna = tylu procesów czeka, np. −3 = trzech.';
   [...$('dots').children].forEach((d,i)=>d.className=i<idx?'done':(i===idx?'cur':''));
 }
 function jump(i){token++;gTok.innerHTML='';idx=i;render(stateAt(idx));showText();}
@@ -514,7 +556,7 @@ async function play(){
   while(playing){
     const ok=await forward(); if(!ok){break;}
     const sp=+$('speed').value; const st=SC[cur].steps[idx];
-    const wait=(1600+st.d.replace(/<[^>]+>/g,'').length*28)/sp; const my=token;
+    const wait=(1600+txt(idx).d.replace(/<[^>]+>/g,'').length*28)/sp; const my=token;
     await new Promise(r=>setTimeout(r,wait)); if(my!==token)break;
   }
   stop();
@@ -530,6 +572,8 @@ $('bNext').onclick=()=>{stop();if(!busy)forward();};
 $('bPlay').onclick=()=>{if(playing){stop();token++;}else{if(idx>=SC[cur].steps.length-1)jump(0);play();}};
 document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();$('bNext').click();}
   else if(e.key==='ArrowLeft'){e.preventDefault();$('bPrev').click();}else if(e.key===' '){e.preventDefault();$('bPlay').click();}});
+[...$('modes').querySelectorAll('button')].forEach(b=>b.onclick=()=>{MODE=b.dataset.m;
+  [...$('modes').querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));render(stateAt(idx));showText();});
 setScenario('pomiar');
 </script>
 </body>
