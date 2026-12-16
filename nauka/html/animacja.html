@@ -157,6 +157,7 @@ function center(id){
   if (id==='evq') return {x:EVQ.x+EVQ.w/2,y:EVQ.y+EVQ.h/2};
   if (id==='cmdq') return {x:CMDQ.x+CMDQ.w/2,y:CMDQ.y+CMDQ.h/2};
   if (id==='shm') return {x:SHM.x+SHM.w/2,y:SHM.y+SHM.h/2};
+  if (id==='hk') return {x:106,y:276};
   return {x:0,y:0};
 }
 
@@ -224,6 +225,7 @@ for(const id in BOX){
 }
 E.lamp=el('circle',{cx:BOX.p7.x+BOX.p7.w-22,cy:BOX.p7.y+22,r:13,fill:'#22c55e',stroke:'#0003'});
 E.lampT=el('text',{x:BOX.p7.x+BOX.p7.w-22,y:BOX.p7.y+48,class:'small','text-anchor':'middle'},null,'OK');
+E.hk=el('text',{x:20,y:281,class:'t3',style:'display:none'},null,'🕵 napastnik (nie ma klucza)');
 const gTok=el('g',{});
 
 /* ===================== STAN I SEMAFORY ===================== */
@@ -442,6 +444,69 @@ SC.awaria = {name:'4. Proces padł (kill -9)', steps:[
     P(S,'p5','dead','zginął Z KLUCZEM');S.cs='p5';S.hl=['p5','p1','p2','p3'];}},
 ]};
 
+
+SC.siec = {name:'5. Czujniki przez sieć (P9)', steps:[
+ {t:'Start – wariant sieciowy (pvfarm -u)', d:`Uruchamiamy <b>pvfarm -u</b> i <b>pvsim -u 127.0.0.1</b>. Teraz pvsim <b>nie pisze do bufora</b> – wysyła pomiary
+  przez sieć (UDP, port 5555), a do bufora wkłada je <b>P9</b>. P9 przy starcie zrobił <b>socket()</b> i <b>bind()</b> na port 5555 i śpi w <b>recvfrom()</b>.
+  Obie strony mają ten sam <b>wspólny tajny klucz</b> z pliku pvfarm.key (openssl rand -out pvfarm.key 32).`,
+  c:'int sock = socket(AF_INET, SOCK_DGRAM, 0);   // UDP\nbind(sock, ... port 5555 ...);\nrecvfrom(sock, &pkt, ...);   // śpi, aż przyjdzie pakiet',
+  run:S=>{P(S,'p9','sleep','recvfrom – port 5555');P(S,'pvsim','idle','tryb -u: wysyła UDP');S.hl=['p9'];}},
+ {t:'pvsim buduje pakiet', d:`Pakiet ma 3 pola danych: <b>numer czujnika</b> (wiatr), <b>znacznik czasu</b> (mikrosekundy od 1970, zawsze rosnący)
+  i <b>wartość</b> 25. Liczby są zamieniane na sieciową kolejność bajtów (<b>htonl</b>, htobe64), bo różne procesory zapisują je różnie.`,
+  c:'pkt.sensor = S_WIND;\npkt.ts_us  = htobe64(next_ts_us());   // znacznik czasu\npkt.value  = htonl(bits);             // 25.0',
+  run:S=>{P(S,'p9','sleep','recvfrom – port 5555');P(S,'pvsim','run','pakiet: wiatr 25');S.hl=['pvsim'];}},
+ {t:'pvsim podpisuje pakiet – HMAC-SHA256', d:`pvsim liczy <b>HMAC</b> z tych trzech pól i wspólnego klucza (gotowa funkcja z <b>OpenSSL</b>) i dokleja 32-bajtowy podpis.
+  Cały pakiet ma 45 bajtów. Podpis to „pieczątka”: kto nie zna klucza, nie umie jej zrobić, a każda zmiana danych ją psuje.
+  <b>HMAC nie szyfruje</b> – wartość 25 da się podejrzeć w sieci, ale nie da się jej podrobić.`,
+  c:'HMAC(EVP_sha256(), key, 32, (unsigned char *)&pkt,\n     offsetof(udp_packet_t, mac), pkt.mac, &len);',
+  run:S=>{P(S,'p9','sleep','recvfrom – port 5555');P(S,'pvsim','run','podpisany (HMAC)');S.hl=['pvsim'];}},
+ {t:'sendto() – pakiet leci przez sieć do P9', d:`UDP: bez połączenia i bez potwierdzenia. Gdyby pakiet zginął – trudno, za 0,5 s przyjdzie nowszy pomiar.
+  TCP ponawiałby stary pomiar i tylko opóźniał nowe. Przyjście pakietu <b>budzi P9</b> z recvfrom.`,
+  c:'sendto(sock, &pkt, sizeof pkt, 0, &dst, sizeof dst);', fly:[['pvsim','p9','UDP: wiatr 25','data']],
+  run:S=>{P(S,'pvsim','idle','czeka 0,5 s');P(S,'p9','run','odebrał 45 bajtów');S.hl=['p9'];}},
+ {t:'P9 sprawdza podpis', d:`P9 liczy HMAC <b>jeszcze raz</b> – z tych samych pól i tym samym kluczem – i porównuje z podpisem z pakietu.
+  Porównuje funkcją <b>CRYPTO_memcmp</b>, która zawsze trwa tyle samo – zwykłe memcmp kończy przy pierwszej różnicy, więc po czasie odpowiedzi
+  dałoby się zgadywać podpis bajt po bajcie. <b>Podpisy równe → pakiet prawdziwy i niezmieniony.</b>`,
+  c:'HMAC(EVP_sha256(), key, 32, (unsigned char *)&pkt, ..., mac, &mac_len);\nif (CRYPTO_memcmp(mac, pkt.mac, 32) != 0) -> ODRZUĆ',
+  run:S=>{P(S,'p9','run','HMAC zgodny ✔');S.hl=['p9'];}},
+ {t:'P9 sprawdza świeżość (ochrona przed replay)', d:`Podpis jest dobry, ale czy pakiet nie jest <b>nagraną kopią</b>? P9 pamięta znacznik ostatniego przyjętego pakietu (<b>last_ts</b>).
+  Nowy musi być <b>późniejszy</b> niż last_ts i różnić się od zegara P9 o <b>najwyżej 2 s</b>. Tu wszystko się zgadza → przyjęty, last_ts = ten znacznik.`,
+  c:'if (ts <= last_ts || age > 2 s || age < -2 s) -> ODRZUĆ\nlast_ts = ts;',
+  run:S=>{P(S,'p9','run','świeży ✔ (last_ts = ts)');S.hl=['p9'];}},
+ {t:'P9 jako PRODUCENT wkłada pomiar do bufora', d:`Od tego miejsca jest tak samo jak z pvsim: <b>sem_wait(empty)</b> 16 → 15, <b>sem_wait(mutex)</b> 1 → 0, zapis do bufora,
+  <b>sem_post(mutex)</b>, <b>sem_post(full)</b>: −1 → 0, czyli ktoś czekał – <b>budzi P1</b>.
+  Dla P1 nie ma różnicy, skąd przyszedł pomiar – transport jest oddzielony od sterowania.`,
+  c:'ring_put(&shm->ring, &f);   // empty -> mutex -> zapis -> mutex -> full',
+  fly:[['p9','slot0','wiatr 25','data']],
+  run:S=>{semWait(S,'empty','p9');semWait(S,'mutex','p9');S.buf[0]='wiatr 25';S.in=1;semPost(S,'mutex');const w=semPost(S,'full');
+    if(w)P(S,w,'run','obudzony');P(S,'p9','sleep','recvfrom – port 5555');S.hl=['p9','p1'];}},
+ {t:'Dalej jak w scenariuszu 1', d:`P1 wyjmuje pomiar, w sekcji krytycznej zapisuje <b>wiatr = 25</b>, budzi sterowniki, P4 składa panele, P7 zapala WARN.
+  (Cały ten fragment krok po kroku jest w scenariuszu 1.)`,
+  c:'ring_get() -> lock_state() -> meas[S_WIND] = 25 -> unlock_state() -> notify_controllers()',
+  fly:[['slot0','p1','wiatr 25','data'],['p1','row:wiatr','25 m/s','data']],
+  run:S=>{semWait(S,'mutex','p1');S.buf[0]=null;S.out=1;semPost(S,'mutex');semPost(S,'empty');
+    lock(S,'p1');set(S,'wiatr','25 m/s');unlock(S);semWait(S,'full','p1','sleep');S.p.p1.msg='śpi na full (pusto)';S.hl=['p1'];}},
+ {t:'Atak 1: podrobiony pakiet', d:`Napastnik <b>nie zna klucza</b>. Wysyła własny pakiet „napięcie DC = 950 V”, żeby wywołać awarię falownika, z wymyślonym podpisem.
+  P9 liczy HMAC tym prawdziwym kluczem – wychodzi <b>inny podpis</b> → <b>ODRZUCONO: błędny podpis HMAC</b>. Pakiet nie trafia do bufora.`,
+  c:'CRYPTO_memcmp(mac, pkt.mac, 32) != 0\n-> log: ODRZUCONO pakiet z ... - błędny podpis HMAC',
+  fly:[['hk','p9','fałszywy: 950 V','sig']],
+  run:S=>{S.hk=true;P(S,'p9','run','ODRZUCONO – zły podpis','odrzucone: 1 podpis');S.hl=['p9'];}},
+ {t:'Atak 2: powtórzenie nagranego pakietu (replay)', d:`Sprytniej: napastnik <b>nagrał prawdziwy pakiet</b> z kroku 4 i wysyła go ponownie 10 s później. Podpis jest <b>poprawny</b> – to oryginał!
+  Ale znacznik czasu jest <b>taki sam jak już przyjęty</b> (ts ≤ last_ts) i ma 10 s (więcej niż 2 s) → <b>ODRZUCONO: powtórzony lub nieaktualny</b>.`,
+  c:'HMAC OK, ale ts <= last_ts  (i wiek 10 s > 2 s)\n-> log: ODRZUCONO ... powtórzony lub nieaktualny (wiek 10.0 s)',
+  fly:[['hk','p9','kopia: wiatr 25','sig']],
+  run:S=>{S.hk=true;P(S,'p9','run','ODRZUCONO – powtórka','odrzucone: 1 podpis, 1 powtórka');S.hl=['p9'];}},
+ {t:'Atak 3: kopia z podmienionym czasem', d:`Napastnik zmienia w nagranym pakiecie znacznik czasu na „teraz”. Ale znacznik jest <b>objęty podpisem</b> – po zmianie podpis przestaje pasować
+  → <b>ODRZUCONO: błędny podpis HMAC</b>. Bez klucza nie da się zrobić pakietu, który przejdzie obie kontrole.`,
+  c:'pkt.ts_us = teraz;   // napastnik\n-> HMAC się nie zgadza -> ODRZUCONO',
+  fly:[['hk','p9','kopia + nowy czas','sig']],
+  run:S=>{S.hk=true;P(S,'p9','run','ODRZUCONO – zły podpis','odrzucone: 2 podpis, 1 powtórka');S.hl=['p9'];}},
+ {t:'Podsumowanie – P9 i bezpieczeństwo sieci', d:`<b>P9</b> to drugi <b>producent</b> bufora – dlatego bufor ma <b>mutex</b> (pvsim i P9 mogłyby pisać naraz).
+  <b>HMAC-SHA256</b> (OpenSSL) daje <b>autentyczność</b> (wysłał ktoś z kluczem) i <b>integralność</b> (nikt nie zmienił), <b>nie daje poufności</b> – pełne rozwiązanie: <b>DTLS</b>.
+  <b>Znacznik czasu</b> w podpisie chroni przed <b>replay</b>; warunek: zegary obu komputerów zgodne co do 2 s.`,
+  c:'', run:S=>{S.hk=false;P(S,'p9','sleep','recvfrom – port 5555','odrzucone: 2 podpis, 1 powtórka');S.hl=[];}},
+]};
+
 /* ===================== TEKSTY DLA WERSJI POSIX ===================== */
 const POSIX_TXT = {
  pomiar:{
@@ -469,6 +534,11 @@ const POSIX_TXT = {
   7:{d:`Jak w scenariuszu 1: wszyscy naraz robią lock_state() → pierwszy wchodzi (wartość <b>0</b>), trzech <b>czeka</b> w kolejce semafora.`,
    c:'lock_state() x4  →  1 → 0, potem trzech czeka'},
   8:{d:`Kolejno: każdy unlock budzi następnego (P3, potem P4, potem P5), wartość cały czas 0. Ostatni unlock – nikt nie czeka – daje <b>1</b>. Każdy ma już kopię „limit = 60”.`},
+ },
+ siec:{
+  6:{d:`Od tego miejsca jest tak samo jak z pvsim: <b>sem_wait(empty)</b> 16 → 15, <b>sem_wait(mutex)</b> 1 → 0, zapis do bufora,
+   <b>sem_post(mutex)</b>, <b>sem_post(full)</b>: P1 na nim śpi, więc zostaje <b>obudzony</b> (full: 0 → 1 → P1 zmniejsza z powrotem do 0).
+   Dla P1 nie ma różnicy, skąd przyszedł pomiar – transport jest oddzielony od sterowania.`},
  },
  shutdown:{
   4:{d:`Procesy spały w sem_wait / mq_receive. Sygnał je <b>przerywa</b> (funkcja zwraca −1, errno = EINTR) –
@@ -510,7 +580,9 @@ function render(S){
   const chips=(g,list,x0,y0)=>{g.innerHTML='';list.forEach((m,i)=>{el('rect',{x:x0+i*96,y:y0,width:90,height:24,rx:6,fill:m.c,class:'chip'},g);
     el('text',{x:x0+i*96+45,y:y0+16,'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:#fff'},g,m.t);});};
   chips(E.evchips,S.evq,EVQ.x+10,EVQ.y+28); chips(E.cmdchips,S.cmdq,CMDQ.x+18,CMDQ.y+22);
-  const lc={OK:'#22c55e',WARN:'#f59e0b',CRIT:'#ef4444'}[S.alarm]; E.lamp.setAttribute('fill',lc); E.lampT.textContent=S.alarm;
+  E.hk.style.display=S.hk?'':'none';
+  const lc={OK:'#22c55e',WARN:'#f59e0b',CRIT:'#ef4444'}[S.alarm];
+  E.lamp.setAttribute('fill',lc); E.lampT.textContent=S.alarm;
 }
 
 /* ===================== ANIMACJA ŻETONÓW ===================== */
