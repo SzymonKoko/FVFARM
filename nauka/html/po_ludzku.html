@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FVFARM po ludzku – wersja do nauki</title>
+<style>
+  :root { --bg:#fdfcf9; --fg:#1d1d1b; --muted:#6b6b66; --card:#f3f1ea; --accent:#c2410c; --ok:#15803d; --line:#e2dfd5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1a1a18; --fg:#e9e7e1; --muted:#a3a19a; --card:#262622; --accent:#fb923c; --ok:#4ade80; --line:#3a3a35; }
+    img { background:#f3f1ea; border-radius:8px; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui, sans-serif; }
+  nav { position:fixed; top:0; left:0; width:240px; height:100vh; overflow-y:auto; padding:20px 16px; border-right:1px solid var(--line); font-size:14px; }
+  nav a { display:block; color:var(--fg); text-decoration:none; padding:3px 6px; border-radius:6px; }
+  nav a:hover { background:var(--card); }
+  nav b { display:block; margin-bottom:8px; }
+  main { margin-left:240px; max-width:820px; padding:24px 40px 80px; }
+  @media (max-width: 900px) { nav { display:none; } main { margin-left:0; padding:16px; } }
+  h1 { font-size:30px; margin-bottom:4px; }
+  h2 { margin-top:56px; padding-top:12px; border-top:2px solid var(--line); }
+  h3 { margin-bottom:4px; }
+  pre { background:var(--card); padding:10px 14px; border-radius:8px; overflow-x:auto; font-size:14px; }
+  pre code { padding:0; }
+  code { background:var(--card); padding:1px 5px; border-radius:4px; font-size:15px; }
+  .ludzku { background:var(--card); border-left:4px solid var(--accent); padding:10px 16px; border-radius:0 8px 8px 0; margin:14px 0; }
+  .ludzku::before { content:"Po ludzku: "; font-weight:700; color:var(--accent); }
+  .obrona { border:2px solid var(--ok); padding:10px 16px; border-radius:8px; margin:14px 0; }
+  .obrona::before { content:"🎓 Powiedz na obronie: "; font-weight:700; color:var(--ok); }
+  .kod { color:var(--muted); font-size:15px; }
+  .kod::before { content:"📁 W kodzie: "; font-weight:600; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:15.5px; }
+  th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  img { max-width:100%; margin:10px 0; }
+  ol li, ul li { margin:4px 0; }
+  .muted { color:var(--muted); }
+  .chain { font-weight:600; }
+</style>
+</head>
+<body>
+<nav>
+  <b>FVFARM po ludzku</b>
+  <a href="#start">Jak z tego korzystać</a>
+  <a href="#grupy"><b>🔥 Pytania od grup</b></a>
+  <a href="#sk"><b>⭐ Sekcja krytyczna</b></a>
+  <a href="#o-co-chodzi">1. O co chodzi</a>
+  <a href="#ekipa">2. Kto jest kim (procesy)</a>
+  <a href="#narzedzia">3. Pięć sposobów rozmowy</a>
+  <a href="#droga">4. Droga jednego pomiaru</a>
+  <a href="#fork">5. Procesy: fork, zombie</a>
+  <a href="#pamiec">6. Pamięć dzielona</a>
+  <a href="#semafory">7. Semafory</a>
+  <a href="#race">8. Data race</a>
+  <a href="#pk">9. Producent–konsument</a>
+  <a href="#deadlock">10. Zakleszczenie</a>
+  <a href="#kolejki">11. Kolejki komunikatów</a>
+  <a href="#sygnaly">12. Sygnały</a>
+  <a href="#udp">13. Sieć UDP</a>
+  <a href="#krypto">14. Hasło, HMAC, replay</a>
+  <a href="#algorytm">15. Jak farma „myśli”</a>
+  <a href="#co-gdy">16. Co się stanie, gdy…</a>
+  <a href="#ograniczenia">17. Ograniczenia</a>
+  <a href="#sciaga">18. Ściąga – 20 zdań</a>
+</nav>
+<main>
+
+<h1 id="start">FVFARM po ludzku</h1>
+<p class="muted">Uproszczona wersja materiałów z <code>nauka/</code>. Każdy temat ma trzy części:
+<b>po ludzku</b> (porównanie z życia), <b>jak to jest u nas</b> i <b>zdanie na obronę</b>.
+Kodu prawie nie ma – jest tylko wskazówka, w którym pliku szukać. Szczegóły zawsze możesz doczytać
+w oryginalnych materiałach.</p>
+<p class="muted">Kolejność nauki: 1–4 (obraz całości) → 5–10 (rdzeń, najważniejsze) → 11–15 → 16–18 (powtórka).</p>
+
+<!-- ================================================================ -->
+<h2 id="grupy" style="border-top-color:var(--accent)">🔥 Pytania z obrony (16.12)</h2>
+
+<h3>1. Dlaczego wejście do sekcji krytycznej jest w pętli? Kiedy to potrzebne?</h3>
+<p>W <code>common.c</code>:</p>
+<pre><code>void lock_state(void)
+{
+    while (sem_wait(state_sem) == -1 &amp;&amp; errno == EINTR)
+        ;
+}</code></pre>
+<ul>
+<li><code>sem_wait</code> może zostać <b>przerwany przez sygnał</b> (np. SIGTERM). Wtedy zwraca <b>−1</b> i ustawia <code>errno = EINTR</code> – <b>klucza NIE dostał</b>.</li>
+<li>Gdyby nie było pętli, proces wszedłby do sekcji krytycznej <b>bez klucza</b> → data race, a potem zrobiłby <code>sem_post</code>, choć nic nie brał → semafor miałby wartość 2 i <b>dwa procesy naraz</b> weszłyby do sekcji.</li>
+<li>Pętla: „przerwało mnie? – próbuję jeszcze raz”, aż naprawdę dostanie klucz.</li>
+<li>Dlaczego w ogóle sygnał przerywa? Bo celowo <b>nie ustawiamy <code>SA_RESTART</code></b> – chcemy, żeby SIGTERM przerywał czekanie w innych miejscach (np. <code>wait_for_data</code>, <code>mq_receive</code>), żeby proces szybko zauważył flagę i się zakończył.</li>
+<li>Ten sam wzór jest przy <code>ring.mutex</code> w <code>ring.c</code>. Za to <code>sem_wait(empty/full)</code> w buforze <b>nie</b> jest w pętli – tam przerwanie sygnałem jest pożądane (zwraca −1, proces wraca do pętli głównej i widzi <code>stop_flag</code>).</li>
+</ul>
+<div class="obrona">Sygnał może przerwać sem_wait – wtedy zwraca −1 z EINTR i proces nie ma klucza. Do sekcji krytycznej musimy wejść z kluczem, więc ponawiamy próbę w pętli. Sygnały przerywają czekanie, bo nie używamy SA_RESTART.</div>
+
+<h3>2. Bufor ma 16 miejsc – a gdyby było np. 16 paneli / więcej czujników? Co zmienić?</h3>
+<ul>
+<li><b>Bufor 16 to nie liczba paneli</b>, tylko ile komunikatów może <b>czekać</b> na P1. Teraz mamy <b>10 czujników</b>, pvsim co 0,5 s wysyła 10 komunikatów, a P1 odbiera je od razu – bufor nigdy się nie zapełnia.</li>
+<li>Przy większej farmie (np. 16 stringów, każdy z napięciem i prądem = 32+ pomiarów na cykl) jeden cykl nie zmieściłby się w buforze. Nic by nie zginęło (producent zaśnie na <code>empty</code>), ale producent by czekał i rosłyby opóźnienia.</li>
+<li><b>Co zmienić:</b>
+  <ol>
+  <li><code>RING_SIZE</code> w <code>pv.h</code> – jedna stała, np. 64. Reszta dostosuje się sama: rozmiar pamięci liczony jest przez <code>sizeof</code>, a <code>empty</code> startuje od <code>RING_SIZE</code>.</li>
+  <li>listę czujników (<code>S_COUNT</code>, tabela <code>SENSOR_INFO</code>) – nowe pomiary,</li>
+  <li>falowniki są teraz na sztywno dwa (A i B, tablice <code>[2]</code>, bity <code>C_INVA_FAULT</code>/<code>C_INVB_FAULT</code>) – trzeba by zrobić tablice N elementów i więcej bitów w masce alarmów.</li>
+  </ol></li>
+</ul>
+<div class="obrona">Bufor 16 to pojemność kolejki komunikatów, nie liczba paneli. Przy 10 czujnikach w cyklu wystarcza. Przy większej farmie zwiększamy RING_SIZE w pv.h – reszta, łącznie z semaforem empty, dopasuje się sama – oraz rozszerzamy listę czujników i tablice falowników.</div>
+
+<h3>3. Po co mutex, empty i full? (narysuj!)</h3>
+<p><b>Rysunek do zrobienia na kartce:</b></p>
+<pre><code>  pvsim / P9                  BUFOR (16 miejsc)                 P1
+ (producent)            [ ][ ][x][x][x][ ][ ]...[ ]          (konsument)
+                               ^out     ^in
+
+ sem_wait(empty) ──┐                                     ┌── sem_wait(full)
+ sem_wait(mutex)   │   empty = wolne miejsca (start 16)  │   sem_wait(mutex)
+ buf[in] = pomiar  │   full  = pomiary     (start 0)     │   x = buf[out]
+ sem_post(mutex)   │   mutex = klucz       (start 1)     │   sem_post(mutex)
+ sem_post(full) ───┼──────────── budzi P1 ──────────────>│
+                   │<─────────── budzi pvsim ────────────┼── sem_post(empty)</code></pre>
+<ul>
+<li><b>empty</b> – producent nie wpisze do pełnego bufora (śpi, gdy 0).</li>
+<li><b>full</b> – konsument nie weźmie z pustego (śpi, gdy 0).</li>
+<li><b>mutex</b> – tylko jeden naraz zmienia <code>in</code>/<code>out</code>; potrzebny, bo producentów jest dwóch (pvsim i P9).</li>
+<li>Kolejność: <b>najpierw empty/full, potem mutex</b> – odwrotnie zakleszczenie.</li>
+<li><code>empty + full = 16</code> zawsze (poza chwilą w trakcie operacji).</li>
+</ul>
+
+<h3>4. Wytłumacz sem_wait i sem_post</h3>
+<ul>
+<li><b>sem_wait</b>: wartość &gt; 0 → zmniejsz o 1 i idź dalej; wartość = 0 → śpij (bez zużycia CPU) aż ktoś zrobi sem_post.</li>
+<li><b>sem_post</b>: zwiększ o 1; jeśli ktoś śpi – obudź jednego. Nigdy nie czeka.</li>
+<li>Sprawdzenie i zmniejszenie są <b>niepodzielne</b> – dwa procesy nie „zobaczą 1” naraz.</li>
+<li>Jeśli zapytają o <b>wartość ujemną</b> (np. −3): w klasycznej definicji z wykładu oznacza 3 czekające procesy; sem_post → −2 i budzi jednego. W POSIX wartość nie spada poniżej 0 – przy 0 procesy czekają, sem_post budzi jednego.</li>
+</ul>
+
+<h3>5. Jak działa cała kryptografia?</h3>
+<p><b>A. Hasło administratora</b></p>
+<ol>
+<li><code>make setup</code> → <code>openssl passwd -6 hasło</code> losuje <b>sól</b> i liczy hash SHA-512 (tysiące rund) → plik <code>pvfarm.cred</code>: <code>admin:$6$sól$hash</code>.</li>
+<li>Operator w pvctl: <code>login admin</code>, hasło wpisuje bez wyświetlania (<code>getpass</code>), pvctl wysyła je kolejką do P8.</li>
+<li>P8 w <code>check_password()</code>: <code>crypt(podane_hasło, zapisany_hash)</code> – crypt odczytuje z zapisanego hasha algorytm ($6$) i sól, liczy hash podanego hasła tą samą metodą → porównuje z zapisanym. Równe = dobre hasło.</li>
+<li>Złe hasło → <code>sleep(1)</code> i ostrzeżenie w dzienniku; komunikat „błędny login lub hasło” nie zdradza, czy login istnieje.</li>
+</ol>
+<p><b>B. Podpis pakietów UDP (HMAC-SHA256)</b></p>
+<ol>
+<li><code>make setup</code> → <code>openssl rand -out pvfarm.key 32</code> – losowy 32-bajtowy <b>wspólny tajny klucz</b>, ten sam plik u nadawcy i odbiorcy.</li>
+<li>pvsim: pakiet = numer czujnika + znacznik czasu + wartość; liczy <code>HMAC(SHA256, klucz, te pola)</code> → dokleja 32-bajtowy podpis → <code>sendto</code>.</li>
+<li>P9: odbiera, liczy HMAC jeszcze raz tym samym kluczem, porównuje <code>CRYPTO_memcmp</code> (w stałym czasie – nie da się zgadywać podpisu po czasie odpowiedzi). Różne → odrzuca.</li>
+<li>Daje: <b>autentyczność</b> (wysłał ktoś z kluczem) i <b>integralność</b> (nikt nie zmienił). <b>Nie daje poufności</b> – nie szyfruje (pełne rozwiązanie: DTLS).</li>
+</ol>
+<p><b>C. Replay</b> – znacznik czasu jest w podpisie; P9 odrzuca pakiet starszy niż poprzedni albo różniący się od zegara o &gt; 2 s. Zmiana znacznika bez klucza psuje podpis.</p>
+<p><b>Dlaczego biblioteki?</b> Własna kryptografia = łatwo o błąd; OpenSSL i libcrypt są sprawdzone.</p>
+
+<h3>6. Jaki wpływ ma fork na pamięć dzieloną i semafory? Dlaczego dzieci mają do nich dostęp?</h3>
+<ul>
+<li>Po <code>fork()</code> dziecko dostaje <b>kopię</b> pamięci rodzica – zwykłe zmienne są od tej chwili osobne (zmiana u dziecka nie jest widoczna u rodzica).</li>
+<li><b>Wyjątek: obszary zmapowane z <code>MAP_SHARED</code></b>. Nadzorca robi <code>shm_open</code> + <code>mmap(..., MAP_SHARED, ...)</code> <b>przed</b> <code>fork()</code>. Dziecko dziedziczy to mapowanie – wskazuje ono na <b>tę samą fizyczną pamięć</b>, nie na kopię. Wskaźnik <code>shm</code> ma u dziecka ten sam adres i pokazuje te same dane.</li>
+<li><b>Semafory nienazwane</b> (<code>ring.*</code>, <code>notify[]</code>) <b>leżą w tej pamięci dzielonej</b> i są utworzone z <code>pshared = 1</code> (<code>sem_init(&amp;s, 1, ...)</code>) → wszystkie procesy używają tego samego semafora.</li>
+<li><b>Semafor nazwany</b> <code>/pv_state</code> też jest otwarty (<code>sem_open</code>) przed fork – dziecko dziedziczy otwarty uchwyt. Inny program (np. pvsim) mógłby go otworzyć po nazwie.</li>
+<li>Gdyby pamięć utworzyć <b>po</b> fork, każdy proces musiałby sam ją otworzyć po nazwie (tak robi pvsim w <code>ipc_attach()</code>, bo nie jest dzieckiem nadzorcy).</li>
+<li>Gdyby użyć <code>MAP_PRIVATE</code>, każdy proces miałby prywatną kopię i zmiany nie byłyby widoczne.</li>
+</ul>
+<div class="obrona">Fork kopiuje pamięć procesu, ale mapowanie MAP_SHARED zrobione przed fork jest dziedziczone i wskazuje na tę samą pamięć fizyczną. Semafory nienazwane leżą w tej pamięci i mają pshared = 1, więc wszystkie dzieci używają tych samych semaforów. Semafor nazwany otwieramy przed fork, więc dzieci dziedziczą uchwyt.</div>
+
+<!-- ================================================================ -->
+<h2 id="sk"style="border-top-color:var(--accent)">⭐ Sekcja krytyczna – prowadzący pyta o to 3+ razy</h2>
+<p>Te pytania wracają na obronie kilka razy – trzeba umieć je na pamięć.</p>
+
+<h3>1. Co to jest?</h3>
+<div class="obrona">Sekcja krytyczna to fragment kodu, w którym proces korzysta ze wspólnych danych – u nas z pamięci dzielonej.
+W danej chwili może w niej być tylko jeden proces.</div>
+
+<h3>2. Po co jest?</h3>
+<div class="obrona">Żeby nie było data race. Gdyby dwa procesy naraz zmieniały te same dane, jedna zmiana mogłaby zginąć albo ktoś przeczytałby
+pół starych i pół nowych wartości. Pokazuje to race_demo: bez semafora z 4 milionów zostaje ok. 1,5 miliona.</div>
+
+<h3>3. Czym ją realizujecie?</h3>
+<div class="obrona">Semaforem binarnym (startuje z wartością 1). Wejście to sem_wait, wyjście to sem_post. U nas są to funkcje lock_state() i unlock_state()
+na semaforze nazwanym /pv_state. Bufor czujników ma osobny semafor ring.mutex.</div>
+
+<h3>4. Co w niej macie?</h3>
+<div class="obrona">Tylko kopiowanie kilku liczb z pamięci dzielonej albo zapis wyniku – nic więcej. Obliczenia, wysyłanie zdarzeń i printf
+robimy już po unlock_state(), żeby sekcja była jak najkrótsza i inne procesy nie czekały. W środku nigdy na nic nie czekamy.</div>
+
+<h3>5. Gdzie jest w kodzie? (pokaż palcem)</h3>
+<table>
+<tr><th>Gdzie</th><th>Co jest w środku</th></tr>
+<tr><td><code>common.c</code> → <code>lock_state()</code> / <code>unlock_state()</code></td><td>definicja: <code>sem_wait</code> / <code>sem_post</code> na <code>/pv_state</code></td></tr>
+<tr><td><b><code>p1_sensors.c</code>, ok. linia 27</b> ← najlepszy przykład</td><td>zapis pomiaru: <code>meas[]</code>, <code>meas_ok[]</code>, bit błędu czujnika</td></tr>
+<tr><td><b><code>p3_inverter.c</code>, ok. linia 27</b></td><td>kopiowanie danych (tryb, stycznik, napięcia) do zmiennych lokalnych; potem obliczenia już poza sekcją</td></tr>
+<tr><td><code>p2</code>–<code>p5</code></td><td>ten sam wzór: sekcja „odczyt” → liczenie → sekcja „zapis wyniku”</td></tr>
+<tr><td><code>p6_energy.c</code></td><td>dodawanie energii do <code>energy_wh</code></td></tr>
+<tr><td><code>p8_admin.c</code></td><td>zmiana limitu, trybu, licznika <code>ack</code></td></tr>
+<tr><td><code>supervisor.c</code></td><td>wpis do tablicy procesów (PID, stan, licznik restartów)</td></tr>
+<tr><td><code>ring.c</code></td><td>druga sekcja krytyczna: wstawianie/wyjmowanie z bufora pod <code>ring.mutex</code></td></tr>
+<tr><td><code>common.c</code> → <code>set_cond()</code></td><td>zmiana maski alarmów – wolno ją wołać tylko wewnątrz sekcji</td></tr>
+</table>
+
+<h3>Dopytania, które mogą paść</h3>
+<ul>
+<li><b>Co jeśli proces zginie w sekcji krytycznej?</b> – Przy SIGTERM nie zginie, bo handler tylko ustawia flagę i proces kończy pętlę poza sekcją.
+Przy <code>kill -9</code> semafor zostałby zajęty i system stanąłby – to nasze znane ograniczenie; rozwiązanie: robust mutex.</li>
+<li><b>Dlaczego jeden semafor na cały stan, a nie osobny na każde pole?</b> – Prościej i nie da się zrobić zakleszczenia, a sekcje są tak krótkie, że procesy prawie nie czekają.</li>
+<li><b>Czy sam odczyt też musi być w sekcji?</b> – Tak, bo czytamy kilka pól naraz i bez semafora mogłyby być z różnych chwil.</li>
+<li><b>Dlaczego w <code>lock_state</code> jest pętla z <code>EINTR</code>?</b> – Sygnał może przerwać <code>sem_wait</code>, a do sekcji musimy wejść, więc próbujemy jeszcze raz.</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="o-co-chodzi">1. O co w ogóle chodzi</h2>
+<p>Mamy farmę fotowoltaiczną: panele, dwa falowniki, trackery (silniki obracające panele za słońcem),
+stycznik do sieci energetycznej i wentylację kontenera. Nasz program to <b>system sterowania</b>,
+który czyta pomiary z czujników i podejmuje decyzje – np. „za mocno wieje, złóż panele”.</p>
+<div class="ludzku">To jest firma z kilkoma pracownikami. Każdy ma jedno zadanie (jeden pilnuje sieci,
+drugi falowników…), a cała sztuka polega na tym, <b>jak oni się ze sobą porozumiewają</b>, żeby nie
+wchodzić sobie w drogę. Przedmiot jest właśnie o tym porozumiewaniu się (IPC = komunikacja między procesami).</div>
+<p>Czujniki są udawane przez osobny program <code>pvsim</code>, a operator wydaje polecenia programem <code>pvctl</code>.
+Sam system (<code>pvfarm</code>) działa naprawdę – symulowane są tylko czujniki.</p>
+
+<!-- ================================================================ -->
+<h2 id="ekipa">2. Kto jest kim – procesy</h2>
+<img src="diagrams/architektura.svg" alt="architektura">
+<table>
+<tr><th>Kto</th><th>Plik</th><th>Co robi – jednym zdaniem</th></tr>
+<tr><td><b>Nadzorca</b></td><td>supervisor.c</td><td>Szef: zakłada wszystkie wspólne obiekty, zatrudnia pracowników (<code>fork</code>), wskrzesza tych, co padli, a na koniec sprząta.</td></tr>
+<tr><td>P1 sensors</td><td>p1_sensors.c</td><td>Odbiera pomiary z bufora, sprawdza, czy mają sens, wpisuje je na wspólną tablicę i budzi resztę.</td></tr>
+<tr><td>P2 grid</td><td>p2_grid.c</td><td>Pilnuje sieci (napięcie, częstotliwość) i otwiera/zamyka <b>stycznik</b> (GCB).</td></tr>
+<tr><td>P3 inverter</td><td>p3_inverter.c</td><td>Steruje dwoma <b>falownikami</b> (A i B): praca, ograniczenie mocy, awaria.</td></tr>
+<tr><td>P4 tracker</td><td>p4_tracker.c</td><td>Obraca panele, rozpoznaje dzień/noc, przy silnym wietrze składa je (STOW).</td></tr>
+<tr><td>P5 thermal</td><td>p5_thermal.c</td><td>Pilnuje temperatury, włącza wentylator.</td></tr>
+<tr><td>P6 energy</td><td>p6_energy.c</td><td>Liczy wyprodukowaną energię (Wh) i zapisuje ją do pliku.</td></tr>
+<tr><td>P7 alarm</td><td>p7_alarm.c</td><td>Odbiera zdarzenia od wszystkich, prowadzi dziennik i ustala poziom alarmu (brak / WARN / CRIT).</td></tr>
+<tr><td>P8 admin</td><td>p8_admin.c</td><td>Okienko dla operatora: logowanie hasłem i polecenia (<code>status</code>, <code>limit</code>, <code>ack</code>, <code>shutdown</code>…).</td></tr>
+<tr><td>P9 netgw <span class="muted">(opcja <code>-u</code>)</span></td><td>p9_netgw.c</td><td>Odbiera pomiary przez sieć (UDP), sprawdza podpis i wrzuca je do tego samego bufora.</td></tr>
+<tr><td><span class="muted">pvsim</span></td><td>tools/pvsim.c</td><td>Udaje czujniki (poza systemem).</td></tr>
+<tr><td><span class="muted">pvctl</span></td><td>tools/pvctl.c</td><td>Konsola operatora (poza systemem).</td></tr>
+</table>
+<div class="obrona">Mamy nadzorcę i 8 procesów, opcjonalnie dziewiąty do sieci. Każdy proces steruje jednym
+elementem farmy. Procesy, a nie jeden program, bo awaria jednego nie zatrzymuje reszty – nadzorca go
+uruchomi ponownie – a tematem przedmiotu jest komunikacja między procesami.</div>
+
+<!-- ================================================================ -->
+<h2 id="narzedzia">3. Pięć sposobów, jak procesy ze sobą rozmawiają</h2>
+<p>To jest <b>najważniejsza tabela</b> całego projektu. Jak ją rozumiesz, rozumiesz projekt.</p>
+<table>
+<tr><th>Mechanizm</th><th>Po ludzku</th><th>Do czego u nas</th></tr>
+<tr><td><b>Pamięć dzielona</b></td><td>Wspólna tablica korkowa w biurze – każdy widzi to samo, co ktoś zapisze.</td><td><b>Aktualny stan</b>: pomiary, stan stycznika, falowników, energia, lista procesów.</td></tr>
+<tr><td><b>Semafor</b></td><td>Klucz do pokoju albo licznik wolnych miejsc na parkingu.</td><td>Żeby dwóch naraz nie pisało na tablicy; żeby budzić śpiących; do bufora.</td></tr>
+<tr><td><b>Kolejka komunikatów</b></td><td>Skrzynka na listy – list nie ginie, czeka aż ktoś go wyjmie.</td><td><b>Zdarzenia</b> do P7 (alarmy) i <b>polecenia</b> operatora do P8.</td></tr>
+<tr><td><b>Sygnał</b></td><td>Klepnięcie w ramię: „kończymy, idź do domu”.</td><td>Zamykanie systemu, restart procesu.</td></tr>
+<tr><td><b>UDP</b> <span class="muted">(opcja)</span></td><td>Pocztówka – szybko, ale bez potwierdzenia, że doszła.</td><td>Pomiary z czujników przez sieć.</td></tr>
+</table>
+<div class="obrona">Stan trzymamy w pamięci dzielonej, bo liczy się tylko najnowsza wartość – stary pomiar można nadpisać.
+Zdarzenia i polecenia idą kolejką, bo każde musi dotrzeć i nie może zostać nadpisane.</div>
+
+<!-- ================================================================ -->
+<h2 id="droga">4. Droga jednego pomiaru (opowiedz to płynnie!)</h2>
+<p>Przykład: zaczyna wiać 25 m/s.</p>
+<ol>
+<li><b>pvsim</b> wkłada wiadomość „wiatr = 25” do <b>bufora</b> (16 miejsc w pamięci dzielonej).</li>
+<li><b>P1</b> ją wyjmuje, sprawdza, czy wartość ma sens, i pod semaforem zapisuje na wspólną tablicę.</li>
+<li><b>P1 budzi</b> sterowniki P2–P5 (każdy śpi na swoim semaforze).</li>
+<li><b>P4</b> widzi „wiatr &gt; 18” → składa panele (STOW), zaznacza przyczynę „wiatr” i wysyła zdarzenie do kolejki.</li>
+<li><b>P7</b> odbiera zdarzenie, zapisuje je w dzienniku i ustawia alarm WARN.</li>
+</ol>
+<div class="ludzku">Listonosz (pvsim) wrzuca list do przegródki → sekretarka (P1) go czyta i przepisuje
+na tablicę → woła „są nowe dane!” → każdy specjalista patrzy na tablicę i robi swoje → jeśli coś ważnego,
+pisze notatkę do działu alarmów (P7).</div>
+
+<!-- ================================================================ -->
+<h2 id="fork">5. Procesy: fork, waitpid, zombie, restart</h2>
+<div class="ludzku"><code>fork()</code> to kserokopiarka na ludzi – z jednego procesu robią się dwa identyczne.
+Potem każdy wie, kim jest, po tym, co dostał z <code>fork</code>.</div>
+<ul>
+<li><code>fork()</code> zwraca: <b>w rodzicu – PID dziecka</b>, <b>w dziecku – 0</b>, przy błędzie –1.</li>
+<li>Nadzorca robi <code>fork()</code> 8 razy, każde dziecko uruchamia swoją funkcję (<code>run_grid</code>, <code>run_inverter</code>…).</li>
+<li><b>Zombie</b> – proces, który już się skończył, ale szef jeszcze nie „podpisał jego zwolnienia”. Podpisuje się funkcją <code>waitpid()</code>.</li>
+<li>Nadzorca co sekundę sprawdza <code>waitpid</code>: jak ktoś padł → wpisuje to do tabeli i <b>uruchamia go jeszcze raz</b>. Maksymalnie 5 razy, potem stan FAILED.</li>
+<li>Pamięć dzielona jest tworzona <b>przed</b> <code>fork()</code>, więc dzieci ją dziedziczą.</li>
+</ul>
+<div class="obrona">Nadzorca tworzy procesy funkcją fork, a co sekundę sprawdza waitpid, czy któryś się zakończył.
+Jeśli tak – odbiera go, żeby nie został zombie, i uruchamia ponownie, maksymalnie 5 razy.</div>
+<p class="kod"><code>supervisor.c</code> → <code>start_process()</code> (fork), <code>collect_children()</code> (waitpid i restart)</p>
+
+<!-- ================================================================ -->
+<h2 id="pamiec">6. Pamięć dzielona</h2>
+<div class="ludzku">Normalnie każdy proces ma swój prywatny zeszyt i nie widzi cudzych. Pamięć dzielona to jedna
+wspólna tablica, którą widzą wszyscy. Szybka, ale <b>sama nie pilnuje porządku</b> – jak dwóch naraz pisze, wychodzi bałagan.
+Dlatego potrzebne są semafory.</div>
+<p>Trzy kroki tworzenia (warto znać nazwy):</p>
+<ol>
+<li><code>shm_open</code> – załóż obiekt (jak plik, widać go w <code>/dev/shm/pv_shm</code>),</li>
+<li><code>ftruncate</code> – ustal rozmiar (nowy ma 0 bajtów),</li>
+<li><code>mmap</code> – „przyklej” go do pamięci procesu i dostań wskaźnik.</li>
+</ol>
+<p>Na koniec nadzorca robi <code>munmap</code> + <code>shm_unlink</code> (usuwa).</p>
+<p>Cała pamięć to jedna struktura <code>pv_shm_t</code>. <b>Każde pole ma jednego pisarza</b> (P1 pomiary, P2 stycznik, P3 falowniki…).
+Jedyny wyjątek: maska przyczyn alarmu <code>cond</code>, do której piszą P1–P5.</p>
+<div class="obrona">Wspólny stan systemu leży w pamięci dzielonej POSIX: shm_open, ftruncate, mmap z MAP_SHARED.
+Pamięć dzielona nie jest synchronizowana, więc każdy dostęp chronimy semaforem.</div>
+<p class="kod"><code>common.c</code> → <code>ipc_create()</code>; struktura w <code>include/pv.h</code></p>
+
+<!-- ================================================================ -->
+<h2 id="semafory">7. Semafory</h2>
+<div class="ludzku">Semafor to <b>licznik z poczekalnią</b>. <code>sem_wait</code> = „biorę jeden” – jeśli jest 0, siadasz
+w poczekalni i śpisz (nie zużywasz procesora). <code>sem_post</code> = „oddaję jeden” – budzi kogoś z poczekalni.</div>
+<p><b>⚠️ Wartość ujemna – pytanie z obrony!</b> W klasycznej definicji (Dijkstra, wykład) <code>sem_wait</code> <b>zawsze</b> zmniejsza wartość o 1,
+także poniżej zera, a wartość ujemna oznacza <b>liczbę czekających procesów</b>. Np. <b>−3</b> = trzy procesy śpią.
+<code>sem_post</code> zwiększa o 1 (−3 → −2) i <b>budzi jeden</b> czekający proces. Dopiero gdy nikt nie czeka, wartość wraca powyżej zera.
+W POSIX (nasz kod) wartość odczytana przez program nie spada poniżej 0 – czekające procesy są liczone osobno – ale działanie jest takie samo.</p>
+<table>
+<tr><th>Operacja</th><th>Wartość</th><th>Co się dzieje</th></tr>
+<tr><td>start</td><td>1</td><td>wolne</td></tr>
+<tr><td>A: sem_wait</td><td>0</td><td>A wchodzi</td></tr>
+<tr><td>B: sem_wait</td><td>−1</td><td>B śpi (1 czeka)</td></tr>
+<tr><td>C: sem_wait</td><td>−2</td><td>C śpi (2 czekają)</td></tr>
+<tr><td>A: sem_post</td><td>−1</td><td>budzi B, B wchodzi (1 czeka)</td></tr>
+<tr><td>B: sem_post</td><td>0</td><td>budzi C, C wchodzi (nikt nie czeka)</td></tr>
+<tr><td>C: sem_post</td><td>1</td><td>wolne</td></tr>
+</table>
+<p>Używamy ich na trzy sposoby:</p>
+<table>
+<tr><th>Rodzaj</th><th>Start</th><th>Po ludzku</th><th>U nas</th></tr>
+<tr><td>binarny (mutex)</td><td>1</td><td>Jeden klucz do toalety</td><td><code>/pv_state</code> – dostęp do wspólnej tablicy; <code>ring.mutex</code> – dostęp do bufora</td></tr>
+<tr><td>zliczający</td><td>N</td><td>Liczba wolnych miejsc na parkingu</td><td><code>empty</code> (16) i <code>full</code> (0) w buforze</td></tr>
+<tr><td>sygnalizacyjny</td><td>0</td><td>Budzik</td><td><code>notify[]</code> – P1 budzi sterowniki</td></tr>
+</table>
+<p>Funkcje <code>lock_state()</code> / <code>unlock_state()</code> to po prostu <code>sem_wait</code> / <code>sem_post</code> na semaforze <code>/pv_state</code>.</p>
+<p><b>Semafor a mutex:</b> mutex ma właściciela (oddać może tylko ten, kto wziął), semafor nie – <code>sem_post</code>
+może zrobić każdy. Dlatego semafor nadaje się też do budzenia innych.</p>
+<p><b>Nazwany a nienazwany:</b> nazwany (<code>sem_open("/pv_state")</code>) każdy może otworzyć po nazwie;
+nienazwany (<code>sem_init(&amp;s, 1, ...)</code>) leży w pamięci dzielonej, obok danych, które chroni. Mamy oba.</p>
+<div class="obrona">Sterowniki nie sprawdzają w kółko, czy są nowe dane – śpią na semaforze, a P1 po każdym pomiarze
+robi sem_post i je budzi. Dzięki temu nikt nie marnuje procesora.</div>
+<p class="kod"><code>common.c</code> → <code>lock_state()</code>, <code>unlock_state()</code>, <code>notify_controllers()</code>, <code>wait_for_data()</code></p>
+
+<!-- ================================================================ -->
+<h2 id="race">8. Data race (wyścig) i sekcja krytyczna</h2>
+<div class="ludzku">Na koncie jest 100 zł. Ty i brat jednocześnie patrzycie na saldo (oboje widzicie 100), każde
+dopisuje +10 i zapisuje 110. Powinno być 120 – <b>jedna wpłata zginęła</b>. To jest data race.</div>
+<p><code>licznik++</code> wygląda na jedną operację, ale dla procesora to trzy: <b>odczytaj → dodaj → zapisz</b>.
+Jeśli dwa procesy przeplotą te kroki, jedno zwiększenie znika.</p>
+<img src="diagrams/data_race.svg" alt="data race">
+<p><b>Sekcja krytyczna</b> = kawałek kodu, który dotyka wspólnych danych. Może w nim być tylko jeden proces naraz.
+Pilnuje tego semafor binarny („jeden klucz”).</p>
+<p><b>Dowód – program <code>race_demo</code>:</b> 4 procesy × milion razy <code>licznik++</code>.
+Bez semafora wychodzi ok. 1,2–1,7 mln zamiast 4 mln (inna liczba za każdym razem). Z semaforem zawsze 4 000 000.</p>
+<p><b>Gdzie u nas mogłoby się zdarzyć</b> (to są punkty a–d z maila do prowadzącego):</p>
+<ol type="a">
+<li><b>maska <code>cond</code></b> – kilka procesów zmienia różne bity, jeden bit by zginął → alarm by się nie zapalił,</li>
+<li><b>pomiary</b> – sterownik przeczytałby pół nowych i pół starych wartości,</li>
+<li><b>bufor</b> – dwóch producentów zapisałoby w to samo miejsce,</li>
+<li><b>licznik energii</b> – zgubiona energia.</li>
+</ol>
+<p>Sekcje krytyczne u nas są <b>bardzo krótkie</b>: wchodzimy, kopiujemy kilka liczb, wychodzimy. Liczenie i wysyłanie robimy już poza nią.</p>
+<div class="obrona">Data race to sytuacja, gdy kilka procesów naraz korzysta z tych samych danych, przynajmniej jeden pisze, a nie ma synchronizacji –
+wynik zależy od przypadku. Zapobiegamy semaforem /pv_state wokół każdego dostępu do pamięci dzielonej. volatile nie wystarczy.</div>
+<p class="kod"><code>tools/race_demo.c</code>; <code>common.c</code> → <code>set_cond()</code>; przykład krótkiej sekcji: <code>p3_inverter.c</code></p>
+
+<!-- ================================================================ -->
+<h2 id="pk">9. Producent–konsument (bufor)</h2>
+<div class="ludzku">Taśma w sushi-barze z <b>16 talerzykami</b>. Kucharz (producent) kładzie, klient (konsument) zdejmuje.
+Kucharz nie położy na pełną taśmę – czeka. Klient nie zdejmie z pustej – czeka. I nie mogą sięgać po ten sam talerzyk naraz.</div>
+<img src="diagrams/bufor_cykliczny.svg" alt="bufor cykliczny">
+<p><b>Producenci:</b> pvsim i P9. <b>Konsument:</b> P1. Trzy semafory:</p>
+<table>
+<tr><th>Semafor</th><th>Start</th><th>Co liczy</th></tr>
+<tr><td><code>empty</code></td><td>16</td><td>wolne miejsca</td></tr>
+<tr><td><code>full</code></td><td>0</td><td>wiadomości do odebrania</td></tr>
+<tr><td><code>mutex</code></td><td>1</td><td>„jeden naraz przy taśmie”</td></tr>
+</table>
+<p><b>Producent:</b> czekaj na wolne miejsce (<code>empty</code>) → weź klucz (<code>mutex</code>) → połóż → oddaj klucz → „+1 wiadomość” (<code>full</code>).<br>
+<b>Konsument:</b> czekaj na wiadomość (<code>full</code>) → klucz → zdejmij → oddaj klucz → „+1 wolne miejsce” (<code>empty</code>).</p>
+<p><b>Dlaczego najpierw <code>empty</code>, potem <code>mutex</code>?</b> Odwrotnie: producent bierze klucz, taśma pełna, więc zasypia
+<i>z kluczem w kieszeni</i>. Klient nie może zdjąć talerzyka, bo nie ma klucza. Wszyscy czekają w nieskończoność = <b>zakleszczenie</b>.</p>
+<p><b>Nasza poprawka:</b> pvsim czeka na wolne miejsce maks. 1 s (<code>ring_put_timed</code>, <code>sem_timedwait</code>). Jak system nie żyje – kończy się sam,
+zamiast wisieć na zawsze.</p>
+<div class="obrona">Bufor cykliczny na 16 wiadomości w pamięci dzielonej i trzy semafory: empty liczy wolne miejsca, full – wiadomości, mutex
+chroni indeksy, bo producentów jest dwóch. Najpierw czekamy na empty lub full, a dopiero potem bierzemy mutex – inaczej przy pełnym buforze byłoby zakleszczenie. Żadna wiadomość nie ginie.</div>
+<p class="kod"><code>src/ring.c</code> → <code>ring_put()</code>, <code>ring_get()</code>, <code>ring_put_timed()</code></p>
+
+<!-- ================================================================ -->
+<h2 id="deadlock">10. Zakleszczenie (deadlock)</h2>
+<div class="ludzku">Dwie osoby i dwa klucze. Ania ma klucz A i czeka na B. Bartek ma B i czeka na A. Nikt nie odda pierwszy – stoją do końca świata.</div>
+<p><b>4 warunki Coffmana</b> – muszą zajść wszystkie naraz (wystarczy złamać jeden):</p>
+<ol>
+<li><b>wyłączność</b> – zasób ma tylko jeden naraz,</li>
+<li><b>trzymaj i czekaj</b> – mam jeden, czekam na drugi,</li>
+<li><b>brak odbierania</b> – nikt mi go siłą nie zabierze,</li>
+<li><b>cykl</b> – A czeka na B, B czeka na A.</li>
+</ol>
+<p><b>Jak u nas zapobiegamy:</b></p>
+<ul>
+<li><b>Nigdy dwa klucze naraz</b> – proces nie trzyma <code>/pv_state</code> i <code>ring.mutex</code> jednocześnie (łamiemy „trzymaj i czekaj”).</li>
+<li><b>Jeden klucz do całego stanu</b> – z jednym kluczem nie da się zrobić cyklu.</li>
+<li><b>W buforze dobra kolejność</b> – najpierw <code>empty/full</code>, potem <code>mutex</code>.</li>
+<li><b>W sekcji krytycznej nie czekamy</b> na nic – tylko przypisania; wysyłanie zdarzeń po wyjściu, kolejka z <code>O_NONBLOCK</code>.</li>
+<li><b>pvsim czeka z limitem czasu</b> (1 s).</li>
+</ul>
+<p><b>Słaby punkt (powiedz sam!):</b> jeśli proces zostanie zabity <code>kill -9</code> w momencie, gdy trzyma klucz <code>/pv_state</code>,
+klucz przepada na zawsze i system staje. Rozwiązanie: <b>robust mutex</b> (<code>PTHREAD_MUTEX_ROBUST</code>) – następny proces dostaje
+informację „właściciel nie żyje” (<code>EOWNERDEAD</code>) i może przejąć klucz.</p>
+<p><b>Zagłodzenie</b> to co innego: system działa, ale jeden proces ciągle przegrywa i czeka.</p>
+<div class="obrona">Zakleszczenie wymaga czterech warunków Coffmana. My łamiemy „trzymanie i oczekiwanie”: proces nigdy nie trzyma dwóch semaforów naraz,
+a w buforze najpierw czeka na semafor zliczający, potem bierze mutex. Ryzykiem jest kill -9 w sekcji krytycznej – rozwiązaniem byłby robust mutex.</div>
+
+<!-- ================================================================ -->
+<h2 id="kolejki">11. Kolejki komunikatów</h2>
+<div class="ludzku">Skrzynka pocztowa w systemie operacyjnym. Wrzucasz list, odbiorca wyjmuje. Jak skrzynka pusta – odbiorca czeka.
+Listy z wyższym priorytetem są wyjmowane pierwsze. <b>System sam pilnuje porządku</b> – nie trzeba semaforów.</div>
+<table>
+<tr><th>Kolejka</th><th>Kto → kto</th><th>Po co</th></tr>
+<tr><td><code>/pv_events</code></td><td>P1–P8 → P7</td><td>Zdarzenia („awaria falownika”). Priorytet = ważność, więc CRIT idzie pierwszy.</td></tr>
+<tr><td><code>/pv_cmd</code></td><td>pvctl → P8</td><td>Polecenia operatora.</td></tr>
+<tr><td><code>/pv_reply_&lt;PID&gt;</code></td><td>P8 → pvctl</td><td>Odpowiedź. Każda konsola ma swoją (PID w nazwie), więc kilku operatorów może pracować naraz.</td></tr>
+</table>
+<p>Zdarzenia wysyłamy z <code>O_NONBLOCK</code>: jak P7 nie nadąża i skrzynka jest pełna, sterownik <b>nie staje</b>, tylko wypisuje komunikat i działa dalej.</p>
+<div class="obrona">Kolejki używamy do zdarzeń i poleceń, bo każda wiadomość musi dotrzeć, a jądro samo synchronizuje dostęp. Priorytet wiadomości to poziom alarmu.</div>
+<p class="kod"><code>common.c</code> → <code>send_event()</code>; odbiór w <code>p7_alarm.c</code> i <code>p8_admin.c</code></p>
+
+<!-- ================================================================ -->
+<h2 id="sygnaly">12. Sygnały</h2>
+<div class="ludzku">Sygnał to klepnięcie w ramię w trakcie pracy. <b>SIGTERM</b> = „kończ, co robisz, posprzątaj i wyjdź”.
+<b>SIGKILL</b> (<code>kill -9</code>) = ochroniarz wynosi cię w pół zdania – nie da się go przechwycić ani posprzątać.</div>
+<ul>
+<li>Na sygnał reaguje <b>handler</b> – a u nas handler robi <b>tylko jedno</b>: ustawia flagę <code>stop_flag = 1</code>.</li>
+<li>Każdy proces ma pętlę <code>while (!stop_flag)</code> – kończy bieżący obrót, ustawia <b>stan bezpieczny</b> (np. otwiera stycznik) i wychodzi.</li>
+<li>Dlaczego tylko flaga? Bo proces nie zginie w środku sekcji krytycznej z kluczem w kieszeni, a w handlerze nie wolno robić prawie nic (nawet <code>printf</code>).</li>
+<li>Bez <code>SA_RESTART</code>: sygnał przerywa czekanie w <code>sem_wait</code>/<code>mq_receive</code>/<code>sleep</code>, więc proces od razu zauważa flagę.</li>
+<li>Ctrl+C obsługuje tylko nadzorca, dzieci go ignorują – zamykaniem steruje szef.</li>
+</ul>
+<p><b>Zamykanie systemu (shutdown):</b></p>
+<ol>
+<li>Operator: <code>shutdown</code> → P8 wysyła SIGTERM do nadzorcy.</li>
+<li>Nadzorca ustawia tryb SHUTDOWN i wysyła SIGTERM do wszystkich dzieci.</li>
+<li>Każde dziecko ustawia stan bezpieczny (stycznik otwarty, falowniki OFF, panele STOW, wentylator OFF, P6 zapisuje energię).</li>
+<li>Nadzorca czeka na wszystkie (<code>wait</code>) i dopiero wtedy usuwa pamięć, semafory i kolejki.</li>
+</ol>
+<div class="obrona">W handlerze sygnału tylko ustawiamy flagę. Proces kończy pętlę poza sekcją krytyczną i ustawia stan bezpieczny.
+SIGTERM można obsłużyć, SIGKILL nie.</div>
+<p class="kod"><code>common.c</code> → <code>setup_signals()</code>, <code>on_signal()</code>; zamykanie w <code>supervisor.c</code></p>
+
+<!-- ================================================================ -->
+<h2 id="udp">13. Sieć – UDP (opcja)</h2>
+<div class="ludzku">TCP to rozmowa telefoniczna (połączenie, „słyszysz mnie?”, powtarzanie). UDP to pocztówki – szybko, bez potwierdzenia.
+Dla czujników to dobrze: jak jedna pocztówka zginie, za pół sekundy przyjdzie nowsza. Powtarzanie starego pomiaru tylko by opóźniało nowe.</div>
+<ul>
+<li>Opcja <code>pvfarm -u</code> uruchamia <b>P9</b>, który słucha na porcie <b>5555</b> i wkłada pomiary do <b>tego samego bufora</b> co pvsim. P1 nawet nie wie, skąd przyszły.</li>
+<li>Pakiet ma 45 bajtów: numer czujnika, znacznik czasu, wartość, podpis HMAC.</li>
+<li><code>htonl</code> – ujednolica kolejność bajtów, bo różne procesory zapisują liczby różnie.</li>
+<li><code>bind</code> – „zajmuję port 5555, tu odbieram”.</li>
+</ul>
+<div class="obrona">Dla czujników wybraliśmy UDP, bo pomiary są cykliczne i liczy się świeżość – zgubiony pomiar zastąpi następny. P9 wkłada pakiety do tego samego bufora co pvsim.</div>
+
+<!-- ================================================================ -->
+<h2 id="krypto">14. Hasło, podpis HMAC, ochrona przed powtórzeniem</h2>
+<p><b>Zasada nr 1: nie piszemy własnej kryptografii</b> – używamy gotowych bibliotek (OpenSSL, libcrypt), bo kryptografię bardzo łatwo zepsuć.</p>
+<h3>Hasło administratora</h3>
+<div class="ludzku">Nie trzymamy hasła, tylko jego <b>odcisk palca</b> (hash). Z odcisku nie da się odtworzyć hasła. Przy logowaniu liczymy odcisk
+z podanego hasła i porównujemy. <b>Sól</b> to losowy dodatek, dzięki któremu dwa takie same hasła mają różne odciski.</div>
+<p>Plik <code>pvfarm.cred</code>: <code>admin:$6$sól$hash</code> (format jak w Linuksowym <code>/etc/shadow</code>), tworzony <code>openssl passwd -6</code>,
+sprawdzany funkcją <code>crypt()</code>. Złe hasło → 1 s kary i wpis do dziennika.</p>
+<h3>Podpis pakietów UDP – HMAC</h3>
+<div class="ludzku">Pieczątka, którą mają tylko nadawca i odbiorca (wspólny tajny klucz). Kto nie ma pieczątki, nie podrobi pakietu,
+a każda zmiana treści psuje pieczątkę. HMAC <b>nie szyfruje</b> – tylko potwierdza „to od nas i nikt tego nie zmienił”.</div>
+<h3>Ochrona przed powtórzeniem (replay) – nasza poprawka</h3>
+<div class="ludzku">Złodziej nie podrobi pieczątki, ale może <b>skserować prawdziwy list</b> i wysłać go jeszcze raz później. Dlatego na każdym liście jest
+<b>data i godzina</b> (też objęta pieczątką). Odbiorca odrzuca list, jeśli jest starszy niż poprzedni albo ma więcej niż 2 sekundy.</div>
+<div class="obrona">Hasło przechowujemy jako hash SHA-512 z solą, sprawdzamy funkcją crypt. Pakiety UDP podpisujemy HMAC-SHA256 z OpenSSL,
+a znacznik czasu w podpisie chroni przed powtórzeniem nagranego pakietu. Nie szyfrujemy – pełnym rozwiązaniem byłby DTLS.</div>
+<p class="kod">hasło: <code>p8_admin.c</code> → <code>check_password()</code>; HMAC i replay: <code>p9_netgw.c</code> i <code>tools/pvsim.c</code></p>
+
+<!-- ================================================================ -->
+<h2 id="algorytm">15. Jak farma „myśli” – algorytm sterowania</h2>
+<h3>Automat stanów (falownik)</h3>
+<div class="ludzku">Falownik zawsze jest w jednym z kilku stanów, jak sygnalizacja świetlna. Sprawdzamy warunki <b>od najważniejszego</b>:
+najpierw awaria, potem bezpieczeństwo, na końcu normalna praca.</div>
+<p>Stany: <b>OFF</b> (wyłączony) · <b>STANDBY</b> (czeka – noc, brak sieci) · <b>MPPT</b> (pełna praca) · <b>LIMITED</b> (ograniczona moc) · <b>FAULT</b> (awaria).
+FAULT jest <b>zatrzaskiwany</b> – trwa, dopóki operator nie wpisze <code>ack</code>.</p>
+<h3>Histereza</h3>
+<div class="ludzku">Jak termostat: wentylator włącza się powyżej 40 °C, a wyłącza dopiero poniżej 35 °C. Gdyby oba progi były na 40 °C,
+przy 40 °C wentylator przełączałby się kilka razy na sekundę.</div>
+<p>Tak samo wiatr: składanie paneli przy &gt; 18 m/s, powrót dopiero przy &lt; 12 m/s.</p>
+<h3>„Przez N sekund”</h3>
+<div class="ludzku">Jedna chmura nie może przełączyć farmy w tryb nocny. Warunek musi trwać nieprzerwanie przez określony czas – każde przerwanie liczy od nowa.</div>
+<p>Noc: nasłonecznienie &lt; 20 przez 300 s. Dzień: &gt; 50 przez 60 s. Sieć w normie przez 60 s → zamknij stycznik. Wiatr &lt; 12 przez 600 s → powrót paneli.
+Funkcja: <code>held_for()</code> w <code>common.c</code>.</p>
+<h3>Alarm</h3>
+<p>Każdy proces zapala w masce <code>cond</code> bity swoich problemów. P7 patrzy: jest bit krytyczny → <b>CRIT</b>; jest jakikolwiek → <b>WARN</b>; brak → OK.</p>
+
+<!-- ================================================================ -->
+<h2 id="co-gdy">16. Co się stanie, gdy… (najczęstsze pytania)</h2>
+<p>Odpowiadaj zawsze łańcuchem: <span class="chain">kto zauważy → co zrobi → kto na to zareaguje</span>.</p>
+<table>
+<tr><th>Gdy…</th><th>Co się dzieje</th></tr>
+<tr><td>wiatr 25 m/s</td><td>P4 → panele STOW, WARN. Falowniki pracują dalej. Powrót, gdy &lt; 12 m/s przez 600 s.</td></tr>
+<tr><td>napięcie sieci 200 V</td><td>P2 → stycznik otwarty, WARN (CRIT poniżej 184 V) → P3 falowniki STANDBY → P6 nie liczy energii. Po powrocie normy P2 czeka 60 s.</td></tr>
+<tr><td>napięcie DC &gt; 900 V</td><td>P3 → ten falownik FAULT, CRIT; drugi pracuje dalej. Trzeba <code>ack</code> po ustąpieniu przyczyny.</td></tr>
+<tr><td>temperatura 75 °C</td><td>P5 → wentylator ON, WARN → P3 ogranicza moc do 50 %. Powyżej 80 °C: CRIT, falowniki OFF.</td></tr>
+<tr><td>noc</td><td>P4 → po 300 s ciemności tryb nocny → P3 falowniki STANDBY.</td></tr>
+<tr><td><code>maintenance on</code></td><td>P8 zmienia tryb → każdy sterownik sam: stycznik otwarty, falowniki OFF, panele STOW.</td></tr>
+<tr><td><code>limit 60</code></td><td>P8 zapisuje limit → P3 przechodzi w LIMITED 60 %.</td></tr>
+<tr><td><code>limit abc</code></td><td>P8 odrzuca: „użycie: limit &lt;0..100&gt;” (nasza poprawka – wcześniej ustawiało 0 %).</td></tr>
+<tr><td>czujnik poda bzdurę (np. g = 2000)</td><td>P1 oznacza pomiar jako zły, zostawia stary, WARN. Sterowniki reagują ostrożnie (np. zły wiatr → STOW).</td></tr>
+<tr><td><code>kill -9</code> P5</td><td>Nadzorca w ciągu 1 s zauważy (waitpid) i uruchomi P5 ponownie. Po 5 razach – FAILED.</td></tr>
+<tr><td>P7 nie działa</td><td>Kolejka się zapełni, ale nadawcy mają O_NONBLOCK, więc sterowanie działa dalej.</td></tr>
+<tr><td>pvsim szybszy niż P1</td><td>Bufor się zapełni, pvsim zaśnie. Nic nie ginie.</td></tr>
+<tr><td>pvfarm się zamknie</td><td>pvsim czeka maks. 1 s, widzi, że system nie żyje, i sam się kończy (nasza poprawka).</td></tr>
+<tr><td>dwóch operatorów naraz</td><td>Każdy ma własną kolejkę odpowiedzi – odpowiedzi się nie mieszają.</td></tr>
+<tr><td><code>shutdown</code> / Ctrl+C</td><td>SIGTERM → wszyscy ustawiają stan bezpieczny → nadzorca czeka na wszystkich → sprząta IPC.</td></tr>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="ograniczenia">17. Ograniczenia – powiedz je sam, zanim zapyta</h2>
+<p>To robi dobre wrażenie: znasz słabe strony i wiesz, jak je naprawić.</p>
+<table>
+<tr><th>Problem</th><th>Jak naprawić</th></tr>
+<tr><td><code>kill -9</code> procesu w sekcji krytycznej → klucz przepada, system staje.</td><td>Robust mutex (<code>PTHREAD_MUTEX_ROBUST</code>).</td></tr>
+<tr><td>Gdy czujniki przestaną nadawać, system pracuje na starych wartościach.</td><td>Znacznik czasu przy pomiarze, po kilku sekundach ciszy – pomiar nieważny.</td></tr>
+<tr><td>UDP podpisane, ale nie szyfrowane.</td><td>DTLS (szyfrowane UDP, też w OpenSSL).</td></tr>
+<tr><td>Logowanie przypisane do PID podawanego przez klienta.</td><td>Losowy token sesji.</td></tr>
+<tr><td>Pomiar DC spoza zakresu czujnika (np. 1100 V) daje STANDBY zamiast FAULT.</td><td>Traktować przekroczenie zakresu jako awarię.</td></tr>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="sciaga">18. Ściąga – 20 zdań, które musisz umieć powiedzieć</h2>
+<ol>
+<li>Nadzorca tworzy obiekty IPC i fork-uje 8 procesów, każdy steruje jednym elementem farmy.</li>
+<li>Stan – w pamięci dzielonej; zdarzenia i polecenia – w kolejkach; zatrzymanie – sygnałami.</li>
+<li>Pamięć dzielona: shm_open → ftruncate → mmap (MAP_SHARED); na końcu shm_unlink.</li>
+<li>Pamięć dzielona nie jest synchronizowana – chroni ją semafor /pv_state (lock_state/unlock_state).</li>
+<li>sem_wait przy zerze usypia proces, sem_post go budzi.</li>
+<li>Sterowniki śpią na semaforach notify, P1 budzi je po każdym pomiarze – brak aktywnego czekania.</li>
+<li>Data race: równoczesny dostęp bez synchronizacji, z zapisem – wynik zależy od przypadku; race_demo gubi ponad połowę.</li>
+<li>licznik++ to trzy kroki: odczyt, dodanie, zapis – dlatego nie jest bezpieczny.</li>
+<li>Sekcje krytyczne są krótkie: kopiujemy dane i od razu oddajemy semafor.</li>
+<li>Bufor: 16 miejsc, semafory empty (16), full (0), mutex (1); producenci pvsim i P9, konsument P1.</li>
+<li>Najpierw empty/full, potem mutex – odwrotnie byłoby zakleszczenie przy pełnym buforze.</li>
+<li>Coffman: wyłączność, trzymaj-i-czekaj, brak wywłaszczania, cykl. Łamiemy „trzymaj i czekaj”.</li>
+<li>Ryzyko: kill -9 w sekcji krytycznej; naprawa: robust mutex.</li>
+<li>fork zwraca PID dziecka w rodzicu i 0 w dziecku; zombie usuwa waitpid.</li>
+<li>Nadzorca restartuje padnięty proces, maksymalnie 5 razy.</li>
+<li>Handler sygnału tylko ustawia flagę; proces kończy pętlę i ustawia stan bezpieczny.</li>
+<li>SIGTERM można obsłużyć, SIGKILL nie.</li>
+<li>UDP, bo liczy się świeżość pomiaru; pakiety podpisane HMAC-SHA256, znacznik czasu chroni przed replay.</li>
+<li>Hasło jako hash z solą ($6$), sprawdzane crypt(); kryptografia z gotowych bibliotek.</li>
+<li>Histereza i „warunek przez N sekund” chronią przed ciągłym przełączaniem.</li>
+</ol>
+<p class="muted">Pełne wyjaśnienia z kodem: <a href="index.html">index.html</a> (strony 00–13).</p>
+</main>
+</body>
+</html>
